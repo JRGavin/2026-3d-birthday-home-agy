@@ -1,0 +1,127 @@
+import type * as THREE from 'three';
+
+/** 花束选项配置 */
+export interface BouquetOption {
+  id: 'rose' | 'sunflower' | 'hydrangea';
+  key: string;
+  name: string;
+  subtitle: string;
+  toast: string;
+  colorHex: string;
+}
+
+/** 饮品选项配置 */
+export interface DrinkOption {
+  id: 'latte' | 'cocoa';
+  name: string;
+  subtitle: string;
+  message: string;
+}
+
+/** 隐藏礼物配置 */
+export interface GiftConfig {
+  id: 'living-gift' | 'wardrobe-gift' | 'desk-gift';
+  order: number;
+  badge: string;
+  title: string;
+  subtitle: string;
+  message: string;
+  clue: string;
+  roomHint: string;
+}
+
+/** 绘本跨页配置 */
+export interface StorySpread {
+  page: number;
+  chapter: string;
+  title: string;
+  body: string;
+  quote: string;
+  image: string;
+}
+
+/** 生日终章配置 */
+export interface FinaleConfig {
+  title: string;
+  subtitle: string;
+  letter: string;
+  wishLine: string;
+}
+
+/** 小屋全局可配置内容 */
+export interface HouseConfig {
+  partnerName: string;
+  senderName: string;
+  houseTitle: string;
+  welcomeSubtitle: string;
+  bouquets: BouquetOption[];
+  drinks: DrinkOption[];
+  gifts: GiftConfig[];
+  storybook: StorySpread[];
+  finale: FinaleConfig;
+}
+
+/** 轴对齐碰撞盒（用于角色走动防穿墙） */
+export interface ColliderBox {
+  id: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+/** 相机特写目标点 */
+export interface CameraFocusTarget {
+  position: THREE.Vector3;
+  lookAt: THREE.Vector3;
+}
+
+/** 场景中可交互物体标识 */
+export type InteractableId =
+  | 'flower-stand'
+  | 'sofa'
+  | 'living-gift'
+  | 'living-lamp'
+  | 'living-tv'
+  | 'wardrobe'
+  | 'wardrobe-gift'
+  | 'backpack'
+  | 'bedside-lamp'
+  | 'storybook'
+  | 'desk-drawer'
+  | 'desk-gift'
+  | 'coffee-machine'
+  | 'birthday-cake';
+
+/** 场景可交互对象描述 */
+export interface InteractableItem {
+  id: InteractableId;
+  root: THREE.Object3D;
+  anchor: THREE.Vector3;
+  interactRadius: number;
+  priority: number;
+  isAvailable: () => boolean;
+  getPrompt: () => string;
+  getFocusTarget?: () => CameraFocusTarget;
+  onInteract: () => void;
+}
+
+/** 应用运行状态快照 */
+export interface AppState {
+  started: boolean;
+  isDaylight: boolean;
+  overviewMode: boolean;
+  candlelightMode: boolean;
+  candlesLit: boolean;
+  isSitting: boolean;
+  sitTarget: 'sofa' | 'cake' | null;
+  wardrobeOpen: boolean;
+  drawerOpen: boolean;
+  livingLampOn: boolean;
+  bedsideLampOn: boolean;
+  tvOn: boolean;
+  wearingBackpack: boolean;
+  heldBouquet: BouquetOption['id'] | null;
+  discoveredGifts: Set<GiftConfig['id']>;
+  modalOpen: boolean;
+}

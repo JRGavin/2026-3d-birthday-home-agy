@@ -215,21 +215,23 @@ export class ModalManager {
     });
   }
 
-  /** 打开礼物惊喜揭晓弹窗 */
+  /** 打开礼物惊喜揭晓弹窗（副标题与线索为空时自动隐藏，保持卡片纯粹干净） */
   public openGiftReveal(gift: GiftConfig, foundCount: number, onClose: () => void): void {
     this.prepareModal(onClose);
+    const subtitleHtml = gift.subtitle && gift.subtitle.trim() ? `<div class="gift-subtitle">${escapeHtml(gift.subtitle)}</div>` : '';
     const giftImageHtml = gift.image
       ? `<div class="gift-photo-wrap"><img src="${escapeHtml(gift.image)}" alt="${escapeHtml(gift.title)}" /></div>`
       : '';
+    const clueHtml = gift.clue && gift.clue.trim() ? `<div class="gift-clue-box">${escapeHtml(gift.clue)}</div>` : '';
     this.root.innerHTML = `
       <div class="modal-backdrop" id="modal-backdrop">
         <div class="gift-reveal-card">
           <div class="gift-pill">${escapeHtml(gift.badge)} · 已解锁 ${foundCount} / 3</div>
           <h2>${escapeHtml(gift.title)}</h2>
-          <div class="gift-subtitle">${escapeHtml(gift.subtitle)}</div>
+          ${subtitleHtml}
           ${giftImageHtml}
           <p class="gift-message">${escapeHtml(gift.message)}</p>
-          <div class="gift-clue-box">${escapeHtml(gift.clue)}</div>
+          ${clueHtml}
           <div style="display:flex;justify-content:flex-end;">
             <button class="primary-warm-btn" id="gift-close-btn" type="button">收下这份心意</button>
           </div>
@@ -245,17 +247,24 @@ export class ModalManager {
     });
   }
 
-  /** 打开礼物收集清单（未找到的显示房间线索提示） */
+  /** 打开礼物收集清单（隐藏礼物仅显示编号，不泄露任何房间或位置提示） */
   public openChecklist(gifts: GiftConfig[], discovered: Set<GiftConfig['id']>, onClose: () => void): void {
     this.prepareModal(onClose);
-    const itemsHtml = gifts
+    const sorted = [...gifts].sort((a, b) => a.order - b.order);
+    const itemsHtml = sorted
       .map((g) => {
         const isFound = discovered.has(g.id);
+        const detailLine = isFound
+          ? escapeHtml(g.clue || g.message)
+          : g.hidden || !g.roomHint
+            ? ''
+            : `提示：${escapeHtml(g.roomHint)}`;
+        const detailHtml = detailLine ? `<div style="font-size:12.5px;color:#6f6258;">${detailLine}</div>` : '';
         return `
           <div class="checklist-item ${isFound ? 'found' : ''}">
             <div>
-              <div style="font-size:14px;font-weight:600;margin-bottom:4px;">${isFound ? `🎁 ${escapeHtml(g.title)}` : `🔒 神秘礼物 #${g.order}`}</div>
-              <div style="font-size:12.5px;color:#6f6258;">${isFound ? escapeHtml(g.clue) : `提示：${escapeHtml(g.roomHint)}`}</div>
+              <div style="font-size:14px;font-weight:600;${detailLine ? 'margin-bottom:4px;' : ''}">${isFound ? `🎁 ${escapeHtml(g.title)}` : `🔒 神秘礼物 #${g.order}`}</div>
+              ${detailHtml}
             </div>
             <span style="font-size:12px;font-weight:600;color:${isFound ? '#457b4c' : '#9c8978'};white-space:nowrap;">${isFound ? '已发现' : '待寻找'}</span>
           </div>
@@ -268,7 +277,7 @@ export class ModalManager {
         <div class="gift-reveal-card">
           <div class="gift-pill">小屋藏宝进度 · ${discovered.size} / 3</div>
           <h2>藏在房间里的三份礼物</h2>
-          <div class="gift-subtitle">走遍门口、客厅、卧室、书房和餐厨，去和它们打招呼吧</div>
+          <div class="gift-subtitle">在小屋的各个角落慢慢探索，把藏起来的惊喜都找到吧</div>
           <div class="checklist-list">${itemsHtml}</div>
           <div style="display:flex;justify-content:flex-end;">
             <button class="primary-warm-btn" id="checklist-close" type="button">继续探索</button>
@@ -314,16 +323,37 @@ export class ModalManager {
     });
   }
 
+  /** 冰箱旅行冰箱贴放大特写底部提示条（不遮挡上方 9 枚城市冰箱贴） */
+  public openFridgeMagnetsBar(onClose: () => void): void {
+    this.prepareModal(onClose);
+    this.root.innerHTML = `
+      <div class="modal-bottom-dock">
+        <div class="dark-dialogue-card" style="text-align:center;">
+          <h3>愿以后的日子里继续与你环球旅行。</h3>
+          <div class="dark-footer-row" style="justify-content:center;margin-top:14px;">
+            <button class="ghost-dark-btn" id="magnets-close-btn" type="button">收起 (ESC)</button>
+          </div>
+        </div>
+      </div>
+    `;
+    this.root.querySelector('#magnets-close-btn')!.addEventListener('click', () => this.close());
+    this.bindKeys((e) => {
+      if (e.key === 'Escape' || e.key === 'e' || e.key === 'E' || e.key === 'Enter') {
+        e.preventDefault();
+        this.close();
+      }
+    });
+  }
+
   /** 烛光生日时刻悬停许愿交互卡（不遮挡 3D 人物与蛋糕） */
   public openCandlelightWishBar(onBlow: () => void, onLeave: () => void): void {
     this.prepareModal(onLeave);
     this.root.innerHTML = `
       <div class="modal-bottom-dock">
         <div class="dark-dialogue-card" style="text-align:center;">
-          <h3>🕯️ 闭上眼睛许个愿，然后吹灭蜡烛吧</h3>
-          <div class="sub">五支小小的蜡烛正为你亮着，今天所有的好运都偏向你</div>
+          <h3 style="margin-bottom:16px;">🕯️ 闭上眼睛许个愿，然后吹灭蜡烛吧</h3>
           <div style="display:flex;justify-content:center;gap:12px;">
-            <button class="primary-warm-btn" id="btn-blow-candles" type="button">吹灭蜡烛 · 许下心愿 (E)</button>
+            <button class="primary-warm-btn" id="btn-blow-candles" type="button">许下心愿，吹灭蜡烛（E）</button>
             <button class="ghost-dark-btn" id="btn-leave-cake" type="button">起身再逛逛</button>
           </div>
         </div>

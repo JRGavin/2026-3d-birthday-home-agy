@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { ChibiCharacter } from './scene/character';
 import { buildHouseScene } from './scene/houseBuilder';
-import { buildInteractiveProps, createBouquetMesh, createHeldCoffeeCup } from './scene/propsBuilder';
+import { buildInteractiveProps, createBouquetMesh, createHeldCoffeeCup, updateShowerWaterRig } from './scene/propsBuilder';
 import { CameraController } from './systems/cameraController';
 import { InteractionManager } from './systems/interactions';
 import { MovementController } from './systems/movement';
@@ -42,9 +42,9 @@ async function loadHouseConfig(): Promise<HouseConfig> {
         { id: 'cocoa', name: '来一杯热可可', subtitle: '绵密奶泡', message: '暖乎乎的热可可递到你手里啦。' }
       ],
       gifts: [
-        { id: 'living-gift', order: 1, badge: '礼物 01', title: '蓝被窝里的水豚噜噜', subtitle: '客厅茶几礼盒挂件', message: '把这只水豚噜噜送给老婆，希望你以后每次看见它，都能想起一直爱你的我。', clue: '线索：快把这只蓝被窝水豚噜噜挂在包包或钥匙上吧。', roomHint: '在客厅原木茶几上', image: './gifts/capybara-lulu.jpg' },
-        { id: 'wardrobe-gift', order: 2, badge: '礼物 02', title: '丝绒盒里的金色素圈戒指', subtitle: '主卧衣柜丝绒戒指盒', message: '简简单单的金色素圈戒指，就像我想给你的长久偏爱。', clue: '线索：打开家里衣柜里的丝绒小戒指盒。', roomHint: '先打开主卧衣柜门' },
-        { id: 'desk-gift', order: 3, badge: '礼物 03', title: '抽屉里的约定卡', subtitle: '客卧原木书桌抽屉', message: '周末随时一起出发。', clue: '线索：书桌抽屉里藏着一张手写券。', roomHint: '拉开客卧1原木书桌抽屉' }
+        { id: 'living-gift', order: 1, badge: '礼物 01 · 客厅茶几', title: '蓝被窝里的水豚噜噜', subtitle: '', message: '把这只噜噜送给你，希望你以后看到他，就能想起我。', clue: '', roomHint: '在客厅原木茶几上', image: './gifts/capybara-lulu.jpg' },
+        { id: 'desk-gift', order: 2, badge: '礼物 02 · 客卧书桌', title: '火漆信封与时光纪念券', subtitle: '', message: '周末随时一起出发。', clue: '', roomHint: '拉开客卧1原木书桌抽屉' },
+        { id: 'wardrobe-gift', order: 3, badge: '礼物 03 · 隐藏惊喜', title: '丝绒盒里的金色素圈戒指', subtitle: '', message: '简简单单的金色素圈戒指，就像我想给你的长久偏爱。', clue: '', roomHint: '', hidden: true, image: './gifts/gold-ring.jpg' }
       ],
       storybook: [
         { page: 1, chapter: '第一页', title: '阳光落进窗台', body: '想到理想的生活，其实都有你的身影。', quote: '有你在的每天都很温柔。', image: './storybook/page1.jpg' }
@@ -81,8 +81,16 @@ async function bootstrap(): Promise<void> {
     candlesLit: true,
     isSitting: false,
     sitTarget: null,
+    isLying: false,
     wardrobeOpen: false,
+    guest1WardrobeOpen: false,
+    guest2WardrobeOpen: false,
     drawerOpen: false,
+    masterNightstandOpen: false,
+    balconyDrawerOpen: false,
+    lollipopStage: 'wrapped',
+    guestShowerOn: false,
+    masterShowerOn: false,
     livingLampOn: true,
     bedsideLampOn: true,
     tvOn: false,
@@ -178,13 +186,27 @@ async function bootstrap(): Promise<void> {
     logger.info('Sit', `角色已从 ${target ?? 'unknown'} 起身至安全通道 (${character.root.position.x.toFixed(2)}, ${character.root.position.z.toFixed(2)})`);
   };
 
+  /** 统一将角色从主卧大床起身并安放回床前安全过道 */
+  const standUpFromBed = (): void => {
+    if (!state.isLying) {
+      return;
+    }
+    state.isLying = false;
+    character.setLying(false);
+    character.root.position.copy(props.seatAnchors.masterBedStandPos);
+    movement.resolvePosition(character.root.position);
+    logger.info('Bed', `角色已从主卧大床起身至过道 (${character.root.position.x.toFixed(2)}, ${character.root.position.z.toFixed(2)})`);
+  };
+
   /** 打开弹窗前清空残留移动按键，避免关闭后角色持续自动滑动或卡住 */
   const openModalState = (): void => {
     movement.clearInputs();
     state.modalOpen = true;
   };
 
-  const claimGift = (id: GiftConfig['id'], worldPos: THREE.Vector3, focusPos: THREE.Vector3): void => {
+  let giftOpenTimerId: number | null = null;
+  const claimGift = (id: GiftConfig['id'], worldPos: THREE.Vector3, focusPos: THREE.Vector3, openAnimDelayMs = 0): void => {
+    const firstOpen = !state.discoveredGifts.has(id);
     state.discoveredGifts.add(id);
     audio.playGiftChime();
     particles.spawnGiftSparkles(worldPos);
@@ -192,13 +214,28 @@ async function bootstrap(): Promise<void> {
     openModalState();
     const gift = findGift(id);
     logger.info('Gift', `玩家已拆开礼物 ${id}，当前进度 ${state.discoveredGifts.size}/3`);
-    modals.openGiftReveal(gift, state.discoveredGifts.size, () => {
-      state.modalOpen = false;
-      cameraController.setFocus(null);
-    });
+
+    const showRevealModal = (): void => {
+      giftOpenTimerId = null;
+      modals.openGiftReveal(gift, state.discoveredGifts.size, () => {
+        state.modalOpen = false;
+        cameraController.setFocus(null);
+      });
+    };
+
+    if (giftOpenTimerId !== null) {
+      window.clearTimeout(giftOpenTimerId);
+      giftOpenTimerId = null;
+    }
+    // 首次开盒留出约 680ms 让盒盖翻开与内部礼物升出动画完整呈现，再弹出惊喜卡片
+    if (firstOpen && openAnimDelayMs > 0) {
+      giftOpenTimerId = window.setTimeout(showRevealModal, openAnimDelayMs);
+    } else {
+      showRevealModal();
+    }
   };
 
-  // 3. 注册 13 处可交互对象（严格同空间 + 墙体遮挡拦截 + 贴近家具边缘才可触发）
+  // 3. 注册全屋 19 处可交互对象（严格同空间 + 正脸朝向 + 墙体遮挡拦截 + 贴近边缘触发；主卧衣柜与金戒指完全隐藏无提示）
   const interactables: InteractableItem[] = [
     {
       id: 'flower-stand',
@@ -243,6 +280,7 @@ async function bootstrap(): Promise<void> {
       allowedSpaces: ['living'],
       interactRadius: 0.58,
       priority: 1,
+      allowWithoutFacing: () => state.isSitting && state.sitTarget === 'sofa',
       isAvailable: () => true,
       getPrompt: () => (state.isSitting && state.sitTarget === 'sofa' ? '从沙发上起身' : '坐到沙发上休息'),
       onInteract: () => {
@@ -267,9 +305,9 @@ async function bootstrap(): Promise<void> {
       interactRadius: 0.58,
       priority: 3,
       isAvailable: () => true,
-      getPrompt: () => (state.discoveredGifts.has('living-gift') ? '再看看茶几上的水豚噜噜' : '看看茶几礼盒上的水豚噜噜'),
+      getPrompt: () => (state.discoveredGifts.has('living-gift') ? '再看看礼盒里的水豚噜噜' : '打开茶几上的礼物盒'),
       onInteract: () => {
-        claimGift('living-gift', new THREE.Vector3(-2.82, 0.58, -2.18), new THREE.Vector3(-2.05, 1.18, -1.52));
+        claimGift('living-gift', new THREE.Vector3(-2.82, 0.62, -2.18), new THREE.Vector3(-2.02, 1.18, -1.52), 680);
       }
     },
     {
@@ -310,6 +348,7 @@ async function bootstrap(): Promise<void> {
       }
     },
     {
+      // 主卧隐藏衣柜：完全静默无任何交互提示，正对贴近按 E 或点击可静默开关
       id: 'wardrobe',
       root: props.propRoots.wardrobe,
       anchor: new THREE.Vector3(3.41, 0, 1.81),
@@ -317,26 +356,16 @@ async function bootstrap(): Promise<void> {
       allowedSpaces: ['master-bedroom'],
       interactRadius: 0.62,
       priority: 2,
+      silentPrompt: true,
       isAvailable: () => true,
-      getPrompt: () => {
-        if (state.wardrobeOpen && !state.discoveredGifts.has('wardrobe-gift')) {
-          return '打开衣柜里的丝绒戒指盒';
-        }
-        return state.wardrobeOpen ? '关上主卧衣柜门' : '打开主卧衣柜门';
-      },
+      getPrompt: () => '',
       onInteract: () => {
-        if (state.wardrobeOpen && !state.discoveredGifts.has('wardrobe-gift')) {
-          claimGift('wardrobe-gift', new THREE.Vector3(3.45, 0.25, 1.53), new THREE.Vector3(4.38, 0.82, 1.16));
-          return;
-        }
         state.wardrobeOpen = !state.wardrobeOpen;
         audio.playDoor(state.wardrobeOpen);
-        if (state.wardrobeOpen && !state.discoveredGifts.has('wardrobe-gift')) {
-          hud.showToast('主卧衣柜打开了！下层右侧藏着一只深红丝绒戒指盒。');
-        }
       }
     },
     {
+      // 主卧隐藏丝绒戒指盒：打开衣柜后同样无任何提示，正对按 E 或点击即可掀开戒指盒揭晓隐藏礼物 #3
       id: 'wardrobe-gift',
       root: props.propRoots.wardrobeGift,
       anchor: new THREE.Vector3(3.45, 0, 1.53),
@@ -344,20 +373,36 @@ async function bootstrap(): Promise<void> {
       allowedSpaces: ['master-bedroom'],
       interactRadius: 0.62,
       priority: 3,
+      silentPrompt: true,
       isAvailable: () => state.wardrobeOpen,
-      getPrompt: () => (state.discoveredGifts.has('wardrobe-gift') ? '再看看衣柜里的金戒指盒' : '打开衣柜里的丝绒戒指盒'),
+      getPrompt: () => '',
       onInteract: () => {
-        claimGift('wardrobe-gift', new THREE.Vector3(3.45, 0.25, 1.53), new THREE.Vector3(4.38, 0.82, 1.16));
+        claimGift('wardrobe-gift', new THREE.Vector3(3.45, 0.25, 1.53), new THREE.Vector3(4.38, 0.82, 1.16), 680);
+      }
+    },
+    {
+      id: 'master-nightstand',
+      root: props.propRoots.masterNightstand,
+      anchor: new THREE.Vector3(6.14, 0, 0.06),
+      bounds: [{ minX: 5.89, maxX: 6.39, minZ: -0.2, maxZ: 0.32 }],
+      allowedSpaces: ['master-bedroom'],
+      interactRadius: 0.68,
+      priority: 2,
+      isAvailable: () => true,
+      getPrompt: () => (state.masterNightstandOpen ? '推回床头柜抽屉' : '拉开左手边床头柜抽屉'),
+      onInteract: () => {
+        state.masterNightstandOpen = !state.masterNightstandOpen;
+        audio.playDrawer(state.masterNightstandOpen);
+        if (state.masterNightstandOpen) {
+          hud.showToast('没错，是我的私房钱50块。', 3800);
+        }
       }
     },
     {
       id: 'bedside-lamp',
       root: props.propRoots.bedsideLamp,
-      anchor: new THREE.Vector3(6.14, 0, 0.06),
-      bounds: [
-        { minX: 5.89, maxX: 6.39, minZ: -0.2, maxZ: 0.32 },
-        { minX: 5.89, maxX: 6.39, minZ: 2.16, maxZ: 2.68 }
-      ],
+      anchor: new THREE.Vector3(6.14, 0, 2.42),
+      bounds: [{ minX: 5.89, maxX: 6.39, minZ: 2.16, maxZ: 2.68 }],
       allowedSpaces: ['master-bedroom'],
       interactRadius: 0.68,
       priority: 1,
@@ -370,30 +415,140 @@ async function bootstrap(): Promise<void> {
       }
     },
     {
-      id: 'storybook',
-      root: props.propRoots.storybook,
-      anchor: new THREE.Vector3(0.92, 0, 3.52),
-      bounds: [{ minX: 0.72, maxX: 1.34, minZ: 2.92, maxZ: 3.83 }],
-      allowedSpaces: ['guest-room-1'],
-      interactRadius: 0.62,
-      priority: 3,
+      id: 'master-bed',
+      root: props.propRoots.masterBed,
+      anchor: new THREE.Vector3(5.46, 0, 1.24),
+      bounds: [{ minX: 4.45, maxX: 6.47, minZ: 0.42, maxZ: 2.06 }],
+      allowedSpaces: ['master-bedroom'],
+      interactRadius: 0.64,
+      priority: 1,
+      allowWithoutFacing: () => state.isLying,
       isAvailable: () => true,
-      getPrompt: () => '翻开原木书桌上的手绘绘本',
+      getPrompt: () => (state.isLying ? '从主卧大床上起身' : '躺到主卧大床上休息'),
       onInteract: () => {
-        audio.playPageFlip();
-        openModalState();
-        cameraController.setFocus({
-          position: new THREE.Vector3(0.92, 1.55, 2.25),
-          lookAt: new THREE.Vector3(0.92, 0.8, 3.52)
-        });
-        modals.openStorybook(
-          config.storybook,
-          () => audio.playPageFlip(),
-          () => {
-            state.modalOpen = false;
-            cameraController.setFocus(null);
+        audio.playClick();
+        if (state.isLying) {
+          standUpFromBed();
+          return;
+        }
+        movement.clearInputs();
+        state.isLying = true;
+        character.setLying(true, props.seatAnchors.masterBedPos, props.seatAnchors.masterBedYaw);
+        hud.showToast('躺进暖暖的红被窝里歇一会儿吧，按 W/S/A/D 或 E 随时起身。');
+      }
+    },
+    {
+      id: 'guest1-wardrobe',
+      root: props.propRoots.guest1Wardrobe,
+      anchor: new THREE.Vector3(2.1, 0, 1.04),
+      bounds: [{ minX: 1.29, maxX: 2.91, minZ: 0.75, maxZ: 1.33 }],
+      allowedSpaces: ['guest-room-1'],
+      interactRadius: 0.64,
+      priority: 2,
+      isAvailable: () => true,
+      getPrompt: () => (state.guest1WardrobeOpen ? '关上客卧1衣柜门' : '打开客卧1衣柜门'),
+      onInteract: () => {
+        state.guest1WardrobeOpen = !state.guest1WardrobeOpen;
+        audio.playDoor(state.guest1WardrobeOpen);
+      }
+    },
+    {
+      id: 'guest2-wardrobe',
+      root: props.propRoots.guest2Wardrobe,
+      anchor: new THREE.Vector3(1.68, 0, -2.84),
+      bounds: [{ minX: 1.4, maxX: 1.96, minZ: -3.73, maxZ: -1.95 }],
+      allowedSpaces: ['guest-room-2'],
+      interactRadius: 0.64,
+      priority: 2,
+      isAvailable: () => true,
+      getPrompt: () => (state.guest2WardrobeOpen ? '关上客卧2衣柜门' : '打开客卧2衣柜门'),
+      onInteract: () => {
+        state.guest2WardrobeOpen = !state.guest2WardrobeOpen;
+        audio.playDoor(state.guest2WardrobeOpen);
+      }
+    },
+    {
+      id: 'guest-shower',
+      root: props.propRoots.guestShower,
+      anchor: new THREE.Vector3(-1.35, 0, 2.98),
+      bounds: [{ minX: -1.58, maxX: -0.96, minZ: 2.66, maxZ: 3.36 }],
+      allowedSpaces: ['public-bath'],
+      interactRadius: 0.72,
+      priority: 2,
+      isAvailable: () => true,
+      getPrompt: () => (state.guestShowerOn ? '关闭公卫淋浴花洒' : '打开公卫淋浴花洒'),
+      onInteract: () => {
+        state.guestShowerOn = !state.guestShowerOn;
+        audio.playWaterToggle(state.guestShowerOn);
+        hud.showToast(state.guestShowerOn ? '哗啦啦——公卫温热花洒出水啦！' : '已关闭公卫淋浴花洒。');
+      }
+    },
+    {
+      id: 'master-shower',
+      root: props.propRoots.masterShower,
+      anchor: new THREE.Vector3(2.35, 0, -2.74),
+      bounds: [{ minX: 2.14, maxX: 2.74, minZ: -3.08, maxZ: -2.42 }],
+      allowedSpaces: ['master-bath'],
+      interactRadius: 0.72,
+      priority: 2,
+      isAvailable: () => true,
+      getPrompt: () => (state.masterShowerOn ? '关闭主卫淋浴花洒' : '打开主卫淋浴花洒'),
+      onInteract: () => {
+        state.masterShowerOn = !state.masterShowerOn;
+        audio.playWaterToggle(state.masterShowerOn);
+        hud.showToast(state.masterShowerOn ? '哗啦啦——主卫花洒水柱洒下来啦！' : '已关闭主卫淋浴花洒。');
+      }
+    },
+    {
+      id: 'balcony-drawer',
+      root: props.propRoots.balconyCabinet,
+      anchor: new THREE.Vector3(-1.18, 0, -4.68),
+      bounds: [{ minX: -1.47, maxX: -0.89, minZ: -5.25, maxZ: -4.11 }],
+      allowedSpaces: ['balcony'],
+      interactRadius: 0.64,
+      priority: 2,
+      isAvailable: () => true,
+      getPrompt: () => {
+        if (!state.balconyDrawerOpen) {
+          return '拉开阳台柜第二层抽屉';
+        }
+        if (state.lollipopStage === 'wrapped') {
+          return '拆开抽屉里的棒棒糖糖衣';
+        }
+        if (state.lollipopStage === 'unwrapped') {
+          return '吃掉这根草莓棒棒糖';
+        }
+        return '推回阳台柜抽屉';
+      },
+      onInteract: () => {
+        if (!state.balconyDrawerOpen) {
+          state.balconyDrawerOpen = true;
+          audio.playDrawer(true);
+          if (state.lollipopStage === 'wrapped') {
+            hud.showToast('第二层抽屉里居然藏着一根包着糖衣的草莓棒棒糖！');
+          } else if (state.lollipopStage === 'unwrapped') {
+            hud.showToast('剥好糖衣的草莓棒棒糖还在抽屉里等你吃呢。');
           }
-        );
+          return;
+        }
+        if (state.lollipopStage === 'wrapped') {
+          state.lollipopStage = 'unwrapped';
+          props.lollipopWrapper.visible = false;
+          audio.playCandyUnwrap();
+          particles.spawnGiftSparkles(new THREE.Vector3(-1.52, 0.62, -4.68));
+          hud.showToast('哗啦——糖衣剥开啦，甜甜的草莓香气飘出来了！');
+          return;
+        }
+        if (state.lollipopStage === 'unwrapped') {
+          state.lollipopStage = 'eaten';
+          props.lollipopCandy.visible = false;
+          audio.playGiftChime();
+          particles.spawnGiftSparkles(new THREE.Vector3(-1.52, 0.66, -4.68));
+          hud.showToast('咔嚓咔嚓真甜！草莓味棒棒糖下肚，心情瞬间满分 🍬');
+          return;
+        }
+        state.balconyDrawerOpen = false;
+        audio.playDrawer(false);
       }
     },
     {
@@ -413,7 +568,7 @@ async function bootstrap(): Promise<void> {
       },
       onInteract: () => {
         if (state.drawerOpen && !state.discoveredGifts.has('desk-gift')) {
-          claimGift('desk-gift', new THREE.Vector3(0.42, 0.65, 3.1), new THREE.Vector3(0.85, 1.4, 2.0));
+          claimGift('desk-gift', new THREE.Vector3(0.42, 0.65, 3.1), new THREE.Vector3(0.85, 1.4, 2.0), 450);
           return;
         }
         state.drawerOpen = !state.drawerOpen;
@@ -434,7 +589,7 @@ async function bootstrap(): Promise<void> {
       isAvailable: () => state.drawerOpen,
       getPrompt: () => (state.discoveredGifts.has('desk-gift') ? '再看看抽屉里的信物' : '拆开抽屉里的信物'),
       onInteract: () => {
-        claimGift('desk-gift', new THREE.Vector3(0.42, 0.65, 3.1), new THREE.Vector3(0.85, 1.4, 2.0));
+        claimGift('desk-gift', new THREE.Vector3(0.42, 0.65, 3.1), new THREE.Vector3(0.85, 1.4, 2.0), 450);
       }
     },
     {
@@ -467,6 +622,32 @@ async function bootstrap(): Promise<void> {
             cameraController.setFocus(null);
           }
         );
+      }
+    },
+    {
+      id: 'fridge-magnets',
+      root: props.propRoots.fridgeMagnets,
+      anchor: new THREE.Vector3(-5.29, 0, -1.61),
+      bounds: [{ minX: -5.32, maxX: -4.68, minZ: -1.94, maxZ: -1.28 }],
+      allowedSpaces: ['kitchen'],
+      interactRadius: 0.64,
+      priority: 2,
+      isAvailable: () => true,
+      getPrompt: () => '放大查看冰箱上的旅行冰箱贴',
+      onInteract: () => {
+        audio.playClick();
+        openModalState();
+        // 切到正对冰箱门的近景特写，隐藏人物让 9 枚城市冰箱贴完整展示在画面中上方
+        character.root.visible = false;
+        cameraController.setFocus({
+          position: new THREE.Vector3(-6.22, 1.24, -1.61),
+          lookAt: new THREE.Vector3(-5.29, 1.12, -1.61)
+        });
+        modals.openFridgeMagnetsBar(() => {
+          character.root.visible = true;
+          state.modalOpen = false;
+          cameraController.setFocus(null);
+        });
       }
     },
     {
@@ -602,14 +783,19 @@ async function bootstrap(): Promise<void> {
     if (!state.started || state.modalOpen || !cameraController.wasClickNotDrag()) {
       return;
     }
-    const picked = interactions.pickByScreenClick(e.clientX, e.clientY, canvas, camera, character.root.position);
+    const picked = interactions.pickByScreenClick(e.clientX, e.clientY, canvas, camera, character.root.position, character.root.rotation.y);
     if (!picked) {
       return;
     }
     if (picked.withinReach) {
       picked.item.onInteract();
+    } else if (picked.item.silentPrompt) {
+      // 隐藏交互项在未满足靠近/正对条件时静默忽略，绝不泄露任何提示
+      return;
     } else if (!picked.sameSpace) {
       hud.showToast('先走进这个房间，再贴近物品互动哦。', 2200);
+    } else if (!picked.facing) {
+      hud.showToast('请转过身正面对着物品，再互动哦。', 2200);
     } else {
       hud.showToast(`要再走近贴着物品一点，才能「${picked.item.getPrompt()}」哦。`, 2200);
     }
@@ -649,12 +835,16 @@ async function bootstrap(): Promise<void> {
       smoothedFps = smoothedFps * 0.92 + (1 / dt) * 0.08;
     }
 
-    // 若坐下时按下移动键则自动起身并落回安全通道
-    if (state.isSitting && !state.modalOpen && movement.hasMoveInput()) {
-      standUpFromSeat();
+    // 若坐下或躺下时按下移动键则自动起身并落回安全通道
+    if (!state.modalOpen && movement.hasMoveInput()) {
+      if (state.isSitting) {
+        standUpFromSeat();
+      } else if (state.isLying) {
+        standUpFromBed();
+      }
     }
 
-    const moveDisabled = !state.started || state.modalOpen || state.isSitting;
+    const moveDisabled = !state.started || state.modalOpen || state.isSitting || state.isLying;
     const speed = movement.update(dt, character.root, cameraController.getForwardXZ(), moveDisabled);
     if (speed > 0.1) {
       audio.playStep();
@@ -664,20 +854,33 @@ async function bootstrap(): Promise<void> {
     cameraController.update(dt, character.root.position);
     particles.update(dt);
 
-    // 动画插值：衣柜双门外开、书桌抽屉滑出、礼物盒盖翻开与内部暖金微光
+    // 动画插值：三间卧室衣柜双门、三处抽屉滑出、淋浴出水、水豚噜噜礼盒与丝绒戒指盒翻盖
     const smooth = 1 - Math.exp(-9 * dt);
     props.wardrobeDoors.leftPivot.rotation.y = THREE.MathUtils.lerp(props.wardrobeDoors.leftPivot.rotation.y, state.wardrobeOpen ? -1.78 : 0, smooth);
     props.wardrobeDoors.rightPivot.rotation.y = THREE.MathUtils.lerp(props.wardrobeDoors.rightPivot.rotation.y, state.wardrobeOpen ? 1.78 : 0, smooth);
+    props.guest1WardrobeDoors.leftPivot.rotation.y = THREE.MathUtils.lerp(props.guest1WardrobeDoors.leftPivot.rotation.y, state.guest1WardrobeOpen ? -1.55 : 0, smooth);
+    props.guest1WardrobeDoors.rightPivot.rotation.y = THREE.MathUtils.lerp(props.guest1WardrobeDoors.rightPivot.rotation.y, state.guest1WardrobeOpen ? 1.55 : 0, smooth);
+    props.guest2WardrobeDoors.leftPivot.rotation.y = THREE.MathUtils.lerp(props.guest2WardrobeDoors.leftPivot.rotation.y, state.guest2WardrobeOpen ? -1.62 : 0, smooth);
+    props.guest2WardrobeDoors.rightPivot.rotation.y = THREE.MathUtils.lerp(props.guest2WardrobeDoors.rightPivot.rotation.y, state.guest2WardrobeOpen ? 1.62 : 0, smooth);
     props.deskDrawerPivot.position.z = THREE.MathUtils.lerp(props.deskDrawerPivot.position.z, state.drawerOpen ? 2.98 : 3.28, smooth);
+    props.masterNightstandDrawerPivot.position.x = THREE.MathUtils.lerp(props.masterNightstandDrawerPivot.position.x, state.masterNightstandOpen ? 5.84 : 6.14, smooth);
+    props.balconyDrawerPivot.position.z = THREE.MathUtils.lerp(props.balconyDrawerPivot.position.z, state.balconyDrawerOpen ? 0.34 : 0, smooth);
+
+    updateShowerWaterRig(props.showers.guest, state.guestShowerOn, dt, now * 0.001);
+    updateShowerWaterRig(props.showers.master, state.masterShowerOn, dt, now * 0.001);
 
     const updateGiftAnim = (lid: THREE.Group, glowMat: THREE.MeshBasicMaterial, opened: boolean, openAngle = -1.35): void => {
       lid.rotation.x = THREE.MathUtils.lerp(lid.rotation.x, opened ? openAngle : 0, smooth);
       glowMat.opacity = THREE.MathUtils.lerp(glowMat.opacity, opened ? 0.36 : 0, smooth);
     };
-    updateGiftAnim(props.giftLids.living, props.giftGlowMats.living, state.discoveredGifts.has('living-gift'), -0.45);
-    const ringLidTarget = state.discoveredGifts.has('wardrobe-gift') ? -1.6 : state.wardrobeOpen ? -0.35 : 0;
-    props.giftLids.wardrobe.rotation.x = THREE.MathUtils.lerp(props.giftLids.wardrobe.rotation.x, ringLidTarget, smooth);
-    props.giftGlowMats.wardrobe.opacity = THREE.MathUtils.lerp(props.giftGlowMats.wardrobe.opacity, state.discoveredGifts.has('wardrobe-gift') ? 0.36 : 0, smooth);
+    const luluOpened = state.discoveredGifts.has('living-gift');
+    updateGiftAnim(props.giftLids.living, props.giftGlowMats.living, luluOpened, -1.85);
+    props.livingLuluPivot.position.y = THREE.MathUtils.lerp(props.livingLuluPivot.position.y, luluOpened ? 0.165 : 0.015, smooth);
+    const nextLuluScale = THREE.MathUtils.lerp(props.livingLuluPivot.scale.x, luluOpened ? 1 : 0.68, smooth);
+    props.livingLuluPivot.scale.setScalar(nextLuluScale);
+
+    // 主卧丝绒戒指盒在打开衣柜时保持完全合上，仅在主动打开戒指盒后翻盖
+    updateGiftAnim(props.giftLids.wardrobe, props.giftGlowMats.wardrobe, state.discoveredGifts.has('wardrobe-gift'), -1.6);
     updateGiftAnim(props.giftLids.desk, props.giftGlowMats.desk, state.discoveredGifts.has('desk-gift'), -1.35);
 
     // 昼夜与烛光氛围平滑过渡（夜晚为全屋各区域默认点亮暖光主照明，不再暗沉）
@@ -727,9 +930,9 @@ async function bootstrap(): Promise<void> {
     });
     props.cakeLight.intensity = state.candlesLit ? (state.candlelightMode ? 2.5 : 0.8) + Math.sin(now * 0.012) * 0.16 : 0;
 
-    // 交互就近检测与 HUD 刷新
-    const nearest = state.started && !state.modalOpen ? interactions.updateNearest(character.root.position) : null;
-    hud.setPrompt(nearest ? nearest.getPrompt() : null);
+    // 交互就近与正脸朝向检测（隐藏项静默不展示底部提示胶囊）
+    const nearest = state.started && !state.modalOpen ? interactions.updateNearest(character.root.position, character.root.rotation.y) : null;
+    hud.setPrompt(nearest && !nearest.silentPrompt ? nearest.getPrompt() : null);
     hud.syncState(movement.getCurrentZoneName(character.root.position), state, audio.isMuted());
 
     renderer.render(scene, camera);

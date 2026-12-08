@@ -589,3 +589,343 @@ export function createBalconyTileTexture(repeatX = 5, repeatY = 1.4): THREE.Canv
   }
   return makeCanvasTexture(canvas, repeatX, repeatY, true);
 }
+
+/** 支持的 9 枚城市旅行冰箱贴标识 */
+export type FridgeMagnetCityId =
+  | 'tokyo'
+  | 'kyoto'
+  | 'hongkong'
+  | 'guilin'
+  | 'yangshuo'
+  | 'dali'
+  | 'lijiang'
+  | 'bangkok'
+  | 'phuket';
+
+/** 生成 9 个旅行城市手绘风格纪念冰箱贴高清贴图（地标简画 + 清晰中文地名） */
+export function createFridgeMagnetTexture(city: FridgeMagnetCityId): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+
+  const themes: Record<FridgeMagnetCityId, { name: string; sub: string; bgTop: string; bgBot: string; accent: string }> = {
+    tokyo: { name: '东京', sub: 'TOKYO', bgTop: '#ffe3ec', bgBot: '#ffd2df', accent: '#d93d54' },
+    kyoto: { name: '京都', sub: 'KYOTO', bgTop: '#ffeedc', bgBot: '#f8d7be', accent: '#c9412b' },
+    hongkong: { name: '香港', sub: 'HONG KONG', bgTop: '#1d3258', bgBot: '#395584', accent: '#f0b849' },
+    guilin: { name: '桂林', sub: 'GUILIN', bgTop: '#e3f4ee', bgBot: '#c6e5da', accent: '#3d7f6c' },
+    yangshuo: { name: '阳朔', sub: 'YANGSHUO', bgTop: '#ffe9cc', bgBot: '#f7c894', accent: '#c86f34' },
+    dali: { name: '大理', sub: 'DALI', bgTop: '#dff0ff', bgBot: '#b6dbf8', accent: '#3a78b5' },
+    lijiang: { name: '丽江', sub: 'LIJIANG', bgTop: '#f8e6df', bgBot: '#edd0c5', accent: '#b83c36' },
+    bangkok: { name: '曼谷', sub: 'BANGKOK', bgTop: '#fff0cc', bgBot: '#f6d494', accent: '#c48322' },
+    phuket: { name: '普吉岛', sub: 'PHUKET', bgTop: '#dcf8fb', bgBot: '#a5e5ee', accent: '#1e8e9e' }
+  };
+  const t = themes[city];
+
+  // 外圈圆角奶油白瓷釉边框
+  ctx.fillStyle = '#fffdf8';
+  ctx.fillRect(0, 0, 256, 256);
+
+  const grad = ctx.createLinearGradient(0, 14, 0, 190);
+  grad.addColorStop(0, t.bgTop);
+  grad.addColorStop(1, t.bgBot);
+  ctx.fillStyle = grad;
+  ctx.fillRect(14, 14, 228, 174);
+
+  // 绘制各城市专属手绘地标
+  ctx.save();
+  if (city === 'tokyo') {
+    // 东京塔 + 飘落樱花瓣
+    ctx.fillStyle = '#e24646';
+    ctx.beginPath();
+    ctx.moveTo(128, 28);
+    ctx.lineTo(148, 172);
+    ctx.lineTo(136, 172);
+    ctx.lineTo(128, 140);
+    ctx.lineTo(120, 172);
+    ctx.lineTo(108, 172);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(114, 108, 28, 12);
+    ctx.fillRect(119, 76, 18, 9);
+    ctx.fillStyle = '#ff9cb5';
+    [
+      [56, 62],
+      [76, 98],
+      [184, 58],
+      [196, 114],
+      [168, 86],
+      [62, 138]
+    ].forEach(([px, py]) => {
+      ctx.beginPath();
+      ctx.arc(px, py, 7, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else if (city === 'kyoto') {
+    // 京都朱红鸟居 + 红叶
+    ctx.fillStyle = '#cf3b26';
+    ctx.fillRect(62, 56, 132, 13);
+    ctx.fillRect(74, 82, 108, 10);
+    ctx.fillRect(86, 66, 14, 116);
+    ctx.fillRect(156, 66, 14, 116);
+    ctx.fillStyle = '#2a2422';
+    ctx.fillRect(58, 50, 140, 8);
+    ctx.fillStyle = '#e56f2e';
+    [
+      [44, 72],
+      [204, 88],
+      [52, 136],
+      [208, 140]
+    ].forEach(([mx, my]) => {
+      ctx.beginPath();
+      ctx.arc(mx, my, 8, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else if (city === 'hongkong') {
+    // 维多利亚港夜色摩天楼 + 水面倒影
+    ctx.fillStyle = '#ffe28a';
+    ctx.beginPath();
+    ctx.arc(196, 52, 16, 0, Math.PI * 2);
+    ctx.fill();
+    const towers = [
+      [34, 96, 24, 62],
+      [64, 68, 28, 90],
+      [98, 52, 30, 106],
+      [134, 74, 26, 84],
+      [166, 88, 28, 70],
+      [200, 104, 24, 54]
+    ];
+    towers.forEach(([x, y, w, h]) => {
+      ctx.fillStyle = '#142340';
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#ffd56e';
+      for (let wy = y + 8; wy < y + h - 8; wy += 12) {
+        ctx.fillRect(x + 5, wy, w - 10, 4);
+      }
+    });
+    ctx.fillStyle = '#274978';
+    ctx.fillRect(14, 156, 228, 32);
+    ctx.fillStyle = 'rgba(255, 215, 110, 0.55)';
+    ctx.fillRect(54, 166, 140, 4);
+    ctx.fillRect(78, 176, 98, 3);
+  } else if (city === 'guilin') {
+    // 桂林喀斯特山水峰林 + 漓江竹筏
+    ctx.fillStyle = '#7db5a3';
+    [
+      [64, 150, 48, 86],
+      [124, 150, 56, 102],
+      [184, 150, 46, 82]
+    ].forEach(([cx, by, rx, h]) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - rx, by);
+      ctx.quadraticCurveTo(cx, by - h * 1.45, cx + rx, by);
+      ctx.closePath();
+      ctx.fill();
+    });
+    ctx.fillStyle = '#539481';
+    ctx.beginPath();
+    ctx.moveTo(30, 152);
+    ctx.quadraticCurveTo(90, 82, 148, 152);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#9cd1c8';
+    ctx.fillRect(14, 150, 228, 38);
+    ctx.fillStyle = '#8b5e34';
+    ctx.fillRect(138, 164, 42, 6);
+  } else if (city === 'yangshuo') {
+    // 阳朔落日 + 月亮山拱洞
+    ctx.fillStyle = '#ff9248';
+    ctx.beginPath();
+    ctx.arc(178, 66, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#6c8d77';
+    ctx.beginPath();
+    ctx.moveTo(30, 154);
+    ctx.quadraticCurveTo(106, 36, 184, 154);
+    ctx.closePath();
+    ctx.fill();
+    // 月亮山圆形穿洞
+    ctx.fillStyle = '#ffd9ab';
+    ctx.beginPath();
+    ctx.arc(106, 108, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f2ab6d';
+    ctx.fillRect(14, 152, 228, 36);
+  } else if (city === 'dali') {
+    // 苍山雪顶 + 洱海蓝湖 + 白云帆船
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(74, 52, 16, 0, Math.PI * 2);
+    ctx.arc(92, 50, 20, 0, Math.PI * 2);
+    ctx.arc(112, 54, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#5f8db8';
+    ctx.beginPath();
+    ctx.moveTo(14, 144);
+    ctx.lineTo(84, 72);
+    ctx.lineTo(142, 118);
+    ctx.lineTo(192, 68);
+    ctx.lineTo(242, 144);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(64, 92);
+    ctx.lineTo(84, 72);
+    ctx.lineTo(102, 90);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#4c94cf';
+    ctx.fillRect(14, 144, 228, 44);
+    ctx.fillStyle = '#fffdf8';
+    ctx.beginPath();
+    ctx.moveTo(154, 164);
+    ctx.lineTo(154, 134);
+    ctx.lineTo(176, 164);
+    ctx.closePath();
+    ctx.fill();
+  } else if (city === 'lijiang') {
+    // 玉龙雪山 + 古城飞檐 + 红灯笼
+    ctx.fillStyle = '#8fa4ba';
+    ctx.beginPath();
+    ctx.moveTo(22, 148);
+    ctx.lineTo(116, 46);
+    ctx.lineTo(198, 148);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(88, 76);
+    ctx.lineTo(116, 46);
+    ctx.lineTo(142, 78);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#534542';
+    ctx.beginPath();
+    ctx.moveTo(26, 152);
+    ctx.quadraticCurveTo(128, 118, 230, 152);
+    ctx.lineTo(230, 166);
+    ctx.lineTo(26, 166);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#dc3e38';
+    ctx.beginPath();
+    ctx.ellipse(186, 112, 15, 19, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f3c75a';
+    ctx.fillRect(178, 92, 16, 5);
+    ctx.fillRect(178, 130, 16, 5);
+  } else if (city === 'bangkok') {
+    // 曼谷金色大皇宫尖塔
+    ctx.fillStyle = '#e5a832';
+    [
+      [78, 74, 22],
+      [128, 40, 32],
+      [178, 76, 22]
+    ].forEach(([cx, topY, halfW]) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, topY);
+      ctx.lineTo(cx + halfW, 158);
+      ctx.lineTo(cx - halfW, 158);
+      ctx.closePath();
+      ctx.fill();
+    });
+    ctx.fillStyle = '#fff5dd';
+    ctx.fillRect(42, 154, 172, 30);
+    ctx.fillStyle = '#c47b1e';
+    ctx.fillRect(42, 152, 172, 6);
+  } else if (city === 'phuket') {
+    // 普吉岛碧海蓝天 + 沙滩 + 椰子树 + 暖阳
+    ctx.fillStyle = '#ffbe4d';
+    ctx.beginPath();
+    ctx.arc(186, 54, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#2db5c4';
+    ctx.fillRect(14, 122, 228, 42);
+    ctx.fillStyle = '#f5d9a4';
+    ctx.beginPath();
+    ctx.moveTo(14, 156);
+    ctx.quadraticCurveTo(130, 144, 242, 164);
+    ctx.lineTo(242, 188);
+    ctx.lineTo(14, 188);
+    ctx.closePath();
+    ctx.fill();
+    // 弯曲椰树干与绿椰叶
+    ctx.strokeStyle = '#8b5e36';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(74, 174);
+    ctx.quadraticCurveTo(64, 118, 96, 76);
+    ctx.stroke();
+    ctx.fillStyle = '#439c58';
+    [
+      [-34, -6],
+      [-26, -24],
+      [8, -26],
+      [34, -8],
+      [22, 12]
+    ].forEach(([dx, dy]) => {
+      ctx.beginPath();
+      ctx.ellipse(96 + dx, 76 + dy, 22, 8, Math.atan2(dy, dx), 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+  ctx.restore();
+
+  // 底部彩色地名横条 + 清晰中英文文字
+  ctx.fillStyle = t.accent;
+  ctx.fillRect(14, 188, 228, 54);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 31px "Microsoft YaHei", "PingFang SC", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(t.name, 128, 211);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.font = 'bold 11px system-ui, sans-serif';
+  ctx.fillText(t.sub, 128, 232);
+
+  // 细描边增加精致立体贴纸感
+  ctx.strokeStyle = 'rgba(120, 100, 82, 0.25)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(5, 5, 246, 246);
+
+  return makeCanvasTexture(canvas, 1, 1, true);
+}
+
+/** 生成主卧左床头柜抽屉里藏着的经典翠绿色 50 元私房钱纸币贴图 */
+export function createBanknote50Texture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+
+  const grad = ctx.createLinearGradient(0, 0, 256, 128);
+  grad.addColorStop(0, '#58a88b');
+  grad.addColorStop(0.5, '#7cc3a8');
+  grad.addColorStop(1, '#4c997d');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 128);
+
+  ctx.strokeStyle = '#dff5ec';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(8, 8, 240, 112);
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.beginPath();
+  ctx.arc(128, 64, 34, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#1b5341';
+  ctx.font = 'bold 46px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('¥50', 128, 66);
+
+  ctx.font = 'bold 18px system-ui, sans-serif';
+  ctx.fillStyle = '#f2fff9';
+  ctx.fillText('50', 32, 30);
+  ctx.fillText('50', 224, 98);
+
+  return makeCanvasTexture(canvas, 1, 1, true);
+}

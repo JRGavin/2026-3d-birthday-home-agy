@@ -2,7 +2,13 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { BouquetOption, ColliderBox } from '../types';
 import { batchLocalPivot, batchStaticMeshes } from './batching';
-import { createFabricTexture, createTvScreenTexture } from './textures';
+import {
+  createBanknote50Texture,
+  createFabricTexture,
+  createFridgeMagnetTexture,
+  createTvScreenTexture,
+  type FridgeMagnetCityId
+} from './textures';
 
 /** 跨道具复用的轻量材质缓存，便于合批器将相同材质的装饰件合并为单次绘制调用 */
 const sharedBouquetPaperMat = new THREE.MeshLambertMaterial({ color: '#e9dac5' });
@@ -14,12 +20,30 @@ const sharedMiniPotMat = new THREE.MeshLambertMaterial({ color: '#d8cab8' });
 const sharedMiniFlowerMat = new THREE.MeshLambertMaterial({ color: '#e99882' });
 const sharedPleatMat = new THREE.MeshLambertMaterial({ color: '#efe5d4' });
 
+/** 卫生间淋浴出水动画节点句柄 */
+export interface ShowerWaterRig {
+  root: THREE.Group;
+  streamsGroup: THREE.Group;
+  droplets: Array<{ mesh: THREE.Mesh; phase: number; speed: number }>;
+  ripples: THREE.Mesh[];
+}
+
 /** 场景全部交互道具与动态动画控制器句柄 */
 export interface PropsBuildResult {
   group: THREE.Group;
   colliders: ColliderBox[];
   wardrobeDoors: { leftPivot: THREE.Group; rightPivot: THREE.Group };
+  guest1WardrobeDoors: { leftPivot: THREE.Group; rightPivot: THREE.Group };
+  guest2WardrobeDoors: { leftPivot: THREE.Group; rightPivot: THREE.Group };
   deskDrawerPivot: THREE.Group;
+  masterNightstandDrawerPivot: THREE.Group;
+  balconyDrawerPivot: THREE.Group;
+  lollipopWrapper: THREE.Group;
+  lollipopCandy: THREE.Group;
+  showers: {
+    guest: ShowerWaterRig;
+    master: ShowerWaterRig;
+  };
   giftLids: {
     living: THREE.Group;
     wardrobe: THREE.Group;
@@ -30,6 +54,7 @@ export interface PropsBuildResult {
     wardrobe: THREE.MeshBasicMaterial;
     desk: THREE.MeshBasicMaterial;
   };
+  livingLuluPivot: THREE.Group;
   lamps: {
     livingLight: THREE.PointLight;
     livingShadeMat: THREE.MeshStandardMaterial;
@@ -51,6 +76,9 @@ export interface PropsBuildResult {
     cakePos: THREE.Vector3;
     cakeYaw: number;
     cakeStandPos: THREE.Vector3;
+    masterBedPos: THREE.Vector3;
+    masterBedYaw: number;
+    masterBedStandPos: THREE.Vector3;
   };
   propRoots: {
     flowerStand: THREE.Group;
@@ -60,13 +88,38 @@ export interface PropsBuildResult {
     livingTv: THREE.Group;
     wardrobe: THREE.Group;
     wardrobeGift: THREE.Group;
+    guest1Wardrobe: THREE.Group;
+    guest2Wardrobe: THREE.Group;
     bedsideLamp: THREE.Group;
-    storybook: THREE.Group;
+    masterNightstand: THREE.Group;
+    masterBed: THREE.Group;
+    guestShower: THREE.Group;
+    masterShower: THREE.Group;
+    balconyCabinet: THREE.Group;
     deskDrawer: THREE.Group;
     deskGift: THREE.Group;
     coffeeMachine: THREE.Group;
+    fridgeMagnets: THREE.Group;
     birthdayCake: THREE.Group;
   };
+}
+
+/** 每帧更新淋浴水流下落水柱与地面涟漪动画 */
+export function updateShowerWaterRig(rig: ShowerWaterRig, active: boolean, dt: number, elapsedSec: number): void {
+  rig.streamsGroup.visible = active;
+  if (!active) {
+    return;
+  }
+  for (const drop of rig.droplets) {
+    drop.phase = (drop.phase + dt * drop.speed) % 1;
+    drop.mesh.position.y = 1.94 - drop.phase * 1.88;
+  }
+  rig.ripples.forEach((ring, idx) => {
+    const t = (elapsedSec * 1.6 + idx * 0.5) % 1;
+    const scale = 0.55 + t * 1.35;
+    ring.scale.set(scale, scale, 1);
+    (ring.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.45;
+  });
 }
 
 /** 创建可捧在右手或展示于花架上的立体多叶花束模型（合批降 Draw Calls） */
@@ -260,29 +313,54 @@ function createGiftBoxMesh(
   return { root, lidPivot, glowMat };
 }
 
-/** 创建客厅礼盒上的 3D 蓝被窝水豚噜噜挂件（含粉红垫子、绣橘子蓝被窝、头顶小橘子与金色铃铛挂扣） */
-function createCapybaraLuluGiftMesh(): { root: THREE.Group; lidPivot: THREE.Group; glowMat: THREE.MeshBasicMaterial } {
+/** 创建客厅默认合上的红丝带礼物盒，内藏 3D 蓝被窝水豚噜噜（按 E 翻盖后水豚噜噜顺势升出礼盒） */
+function createCapybaraLuluGiftMesh(): { root: THREE.Group; lidPivot: THREE.Group; luluPivot: THREE.Group; glowMat: THREE.MeshBasicMaterial } {
   const root = new THREE.Group();
+  const w = 0.38;
+  const baseH = 0.17;
+  const d = 0.34;
+  const wallT = 0.022;
 
-  // 底部精致白色红丝带展示礼盒底座（与原茶几礼盒呼应，敞开托举水豚噜噜）
+  // 1. 中空礼盒下箱体（四壁 + 盒底 + 柔粉内衬 + 外侧红丝带），默认完整包裹水豚噜噜
   const boxMat = new THREE.MeshLambertMaterial({ color: '#faf7f2' });
   const ribbonMat = new THREE.MeshLambertMaterial({ color: '#c8424d' });
+  const boxInnerMat = new THREE.MeshLambertMaterial({ color: '#fbe6ec' });
   const baseGroup = new THREE.Group();
-  const baseBox = new THREE.Mesh(new RoundedBoxGeometry(0.4, 0.11, 0.36, 2, 0.016), boxMat);
-  baseBox.position.y = 0.055;
-  baseBox.castShadow = true;
-  baseBox.receiveShadow = true;
-  const ribA = new THREE.Mesh(new THREE.BoxGeometry(0.408, 0.112, 0.055), ribbonMat);
-  ribA.position.y = 0.055;
-  const ribB = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.112, 0.368), ribbonMat);
-  ribB.position.y = 0.055;
-  baseGroup.add(baseBox, ribA, ribB);
+
+  const floorSlab = new THREE.Mesh(new THREE.BoxGeometry(w, 0.02, d), boxMat);
+  floorSlab.position.y = 0.01;
+  floorSlab.receiveShadow = true;
+  const innerLiner = new THREE.Mesh(new THREE.BoxGeometry(w - wallT * 2, 0.012, d - wallT * 2), boxInnerMat);
+  innerLiner.position.y = 0.024;
+  const wallFront = new THREE.Mesh(new THREE.BoxGeometry(w, baseH, wallT), boxMat);
+  wallFront.position.set(0, baseH / 2, d / 2 - wallT / 2);
+  wallFront.castShadow = true;
+  const wallBack = wallFront.clone();
+  wallBack.position.z = -d / 2 + wallT / 2;
+  const wallLeft = new THREE.Mesh(new THREE.BoxGeometry(wallT, baseH, d - wallT * 2), boxMat);
+  wallLeft.position.set(-w / 2 + wallT / 2, baseH / 2, 0);
+  wallLeft.castShadow = true;
+  const wallRight = wallLeft.clone();
+  wallRight.position.x = w / 2 - wallT / 2;
+
+  const ribFront = new THREE.Mesh(new THREE.BoxGeometry(0.056, baseH + 0.002, 0.006), ribbonMat);
+  ribFront.position.set(0, baseH / 2, d / 2 + 0.002);
+  const ribBack = ribFront.clone();
+  ribBack.position.z = -d / 2 - 0.002;
+  const ribLeft = new THREE.Mesh(new THREE.BoxGeometry(0.006, baseH + 0.002, 0.056), ribbonMat);
+  ribLeft.position.set(-w / 2 - 0.002, baseH / 2, 0);
+  const ribRight = ribLeft.clone();
+  ribRight.position.x = w / 2 + 0.002;
+
+  baseGroup.add(floorSlab, innerLiner, wallFront, wallBack, wallLeft, wallRight, ribFront, ribBack, ribLeft, ribRight);
   batchLocalPivot(baseGroup);
   root.add(baseGroup);
 
-  // 礼盒上方的水豚噜噜毛绒挂件本体（按图四还原蓝被窝、粉内衬、橘子头饰与金色挂扣铃铛）
+  // 2. 盒内水豚噜噜毛绒挂件本体（默认收纳于盒内缩放 0.68 避免穿透盒盖，开盖后流畅升起展示）
+  const luluPivot = new THREE.Group();
+  luluPivot.position.set(0, 0.015, 0);
+  luluPivot.scale.setScalar(0.68);
   const luluGroup = new THREE.Group();
-  luluGroup.position.set(0, 0.115, 0);
 
   const blueBlanketMat = new THREE.MeshLambertMaterial({ color: '#79b0eb' });
   const blueRimMat = new THREE.MeshLambertMaterial({ color: '#699fde' });
@@ -339,7 +417,6 @@ function createCapybaraLuluGiftMesh(): { root: THREE.Group; lidPivot: THREE.Grou
   const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.072, 16, 12), yellowFurMat);
   headSphere.scale.set(1.08, 0.94, 0.98);
   headSphere.castShadow = true;
-  // 蜜桃橘色大鼻子口鼻部
   const snout = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 10), snoutMat);
   snout.scale.set(0.95, 0.82, 0.86);
   snout.position.set(-0.022, -0.016, 0.045);
@@ -347,7 +424,6 @@ function createCapybaraLuluGiftMesh(): { root: THREE.Group; lidPivot: THREE.Grou
   mouthDot.scale.set(0.7, 1.15, 0.5);
   mouthDot.position.set(-0.032, -0.024, 0.088);
 
-  // 招牌半眯慵懒小眼睛（含浅蓝下眼眶边）
   [
     [-0.012, 0.026, 0.06],
     [-0.056, -0.012, 0.048]
@@ -361,7 +437,6 @@ function createCapybaraLuluGiftMesh(): { root: THREE.Group; lidPivot: THREE.Grou
     headGroup.add(rim, eye);
   });
 
-  // 两只圆圆软软的小黄耳朵
   const earTop = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), yellowFurMat);
   earTop.scale.set(0.9, 1.1, 0.6);
   earTop.position.set(0.022, 0.068, -0.01);
@@ -369,12 +444,10 @@ function createCapybaraLuluGiftMesh(): { root: THREE.Group; lidPivot: THREE.Grou
   earSide.position.set(-0.062, -0.035, -0.02);
   earSide.rotation.z = 1.1;
 
-  // 探出被窝的小肉爪
   const paw = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), yellowFurMat);
   paw.scale.set(1.15, 0.82, 0.88);
   paw.position.set(0.038, -0.052, 0.036);
 
-  // 脑袋顶部的标志性小橘子与绿叶
   const headOrange = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), tangerineMat);
   headOrange.scale.set(1.06, 0.92, 1.0);
   headOrange.position.set(-0.072, 0.052, 0.005);
@@ -387,7 +460,6 @@ function createCapybaraLuluGiftMesh(): { root: THREE.Group; lidPivot: THREE.Grou
   headGroup.add(headSphere, snout, mouthDot, earTop, earSide, paw, headOrange, headLeaf);
   luluGroup.add(headGroup);
 
-  // 侧面精致金色龙虾挂扣、金属圆环与圆滚滚金色小铃铛
   const ringLoop = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.004, 8, 16), claspGoldMat);
   ringLoop.position.set(-0.108, 0.175, -0.015);
   ringLoop.scale.set(0.75, 1.25, 1);
@@ -400,23 +472,43 @@ function createCapybaraLuluGiftMesh(): { root: THREE.Group; lidPivot: THREE.Grou
   luluGroup.add(ringLoop, smallRing, claspBody, bell);
 
   batchLocalPivot(luluGroup);
-  root.add(luluGroup);
+  luluPivot.add(luluGroup);
+  root.add(luluPivot);
 
-  // 轻盈后置纪念卡片作为开启微动枢轴（避免遮挡水豚噜噜本体）
+  // 3. 完整红丝带蝴蝶结铰链盒盖（默认完全盖紧礼盒，按 E 后向后翻开）
+  const lidH = 0.072;
   const lidPivot = new THREE.Group();
-  lidPivot.position.set(0, 0.11, -0.175);
-  const ribbonBow = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.009, 6, 12), ribbonMat);
-  ribbonBow.position.set(0, 0.025, 0.01);
-  lidPivot.add(ribbonBow);
+  lidPivot.position.set(0, baseH, -d / 2);
+  const lidOffset = new THREE.Group();
+  lidOffset.position.set(0, 0, d / 2);
+
+  const lidBox = new THREE.Mesh(new RoundedBoxGeometry(w + 0.028, lidH, d + 0.028, 2, 0.016), boxMat);
+  lidBox.position.y = lidH / 2;
+  lidBox.castShadow = true;
+  const lidRibA = new THREE.Mesh(new THREE.BoxGeometry(w + 0.036, lidH + 0.004, 0.056), ribbonMat);
+  lidRibA.position.y = lidH / 2;
+  const lidRibB = new THREE.Mesh(new THREE.BoxGeometry(0.056, lidH + 0.004, d + 0.036), ribbonMat);
+  lidRibB.position.y = lidH / 2;
+  const bowL = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.013, 6, 12), ribbonMat);
+  bowL.position.set(-0.044, lidH + 0.02, 0);
+  bowL.rotation.set(0.35, 0.25, 0.42);
+  const bowR = bowL.clone();
+  bowR.position.x = 0.044;
+  bowR.rotation.set(0.35, -0.25, -0.42);
+  const bowCenter = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), ribbonMat);
+  bowCenter.position.y = lidH + 0.018;
+  lidOffset.add(lidBox, lidRibA, lidRibB, bowL, bowR, bowCenter);
+
+  lidPivot.add(lidOffset);
   batchLocalPivot(lidPivot);
   root.add(lidPivot);
 
   const glowMat = new THREE.MeshBasicMaterial({ color: '#ffe29c', transparent: true, opacity: 0, depthWrite: false });
   const glowOrb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), glowMat);
-  glowOrb.position.set(0, 0.18, 0);
+  glowOrb.position.set(0, 0.21, 0);
   root.add(glowOrb);
 
-  return { root, lidPivot, glowMat };
+  return { root, lidPivot, luluPivot, glowMat };
 }
 
 /** 创建主卧衣柜内的深红丝绒戒指盒与光泽金色素圈戒指（盒盖可铰链翻开展示戒指） */
@@ -847,6 +939,10 @@ export function buildInteractiveProps(): PropsBuildResult {
     const nsTop = new THREE.Mesh(new RoundedBoxGeometry(0.52, 0.04, 0.48, 2, 0.015), creamMat);
     nsTop.position.y = 0.53;
     [0.21, 0.4].forEach((dy) => {
+      // 进门左手边床头柜（offsetZ < 0）的顶层抽屉改为独立可抽出抽屉（内藏 50 块私房钱）
+      if (offsetZ < 0 && dy > 0.3) {
+        return;
+      }
       const drw = createFramedDoorPanel(0.4, 0.16, 0.028, creamMat, insetCreamMat, brassMat, 1, true);
       drw.position.set(0, dy, 0.225);
       unit.add(drw);
@@ -907,6 +1003,314 @@ export function buildInteractiveProps(): PropsBuildResult {
   group.add(bedsideLamp);
   addCol('nightstand-north', 6.14, 0.06, 0.5, 0.52);
   addCol('nightstand-south', 6.14, 2.42, 0.5, 0.52);
+
+  // 7b. 主卧进门左手边床头柜顶层可拉抽屉 + 翠绿色 50 块私房钱纸币
+  const masterNightstandDrawerPivot = new THREE.Group();
+  masterNightstandDrawerPivot.position.set(6.14, 0.4, 0.06);
+  masterNightstandDrawerPivot.rotation.y = -Math.PI / 2;
+  const nsDrwStatic = new THREE.Group();
+  const nsTrayBot = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.018, 0.38), oakMat);
+  nsTrayBot.position.set(0, -0.055, 0.02);
+  const nsTrayL = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.11, 0.38), oakMat);
+  nsTrayL.position.set(-0.18, 0, 0.02);
+  const nsTrayR = nsTrayL.clone();
+  nsTrayR.position.x = 0.18;
+  const nsTrayBack = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.11, 0.02), oakMat);
+  nsTrayBack.position.set(0, 0, -0.16);
+  const nsDrwFace = createFramedDoorPanel(0.4, 0.16, 0.028, creamMat, insetCreamMat, brassMat, 1, true);
+  nsDrwFace.position.set(0, 0, 0.225);
+  nsDrwStatic.add(nsTrayBot, nsTrayL, nsTrayR, nsTrayBack, nsDrwFace);
+  batchLocalPivot(nsDrwStatic);
+  const banknoteTex = createBanknote50Texture();
+  const banknote50 = new THREE.Mesh(
+    new THREE.BoxGeometry(0.16, 0.005, 0.082),
+    new THREE.MeshLambertMaterial({ map: banknoteTex })
+  );
+  banknote50.position.set(0.01, -0.04, 0.05);
+  banknote50.rotation.y = 0.16;
+  masterNightstandDrawerPivot.add(nsDrwStatic, banknote50);
+  group.add(masterNightstandDrawerPivot);
+
+  // 7c. 主卧大床交互拾取区域代理（支持正对按 E 或点击大床躺上去休息）
+  const masterBedProxy = new THREE.Group();
+  masterBedProxy.position.set(5.46, 0.45, 1.24);
+  const bedHitBox = new THREE.Mesh(
+    new THREE.BoxGeometry(2.0, 0.56, 1.6),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+  );
+  masterBedProxy.add(bedHitBox);
+  group.add(masterBedProxy);
+
+  // 8. 两个次卧可开关门的原木衣柜（客卧1 + 客卧2，内配挂衣杆、彩衣与折叠毛衣）
+  const createGuestOpenableWardrobe = (
+    wWidth: number,
+    wDepth: number,
+    coats: string[]
+  ): { root: THREE.Group; leftPivot: THREE.Group; rightPivot: THREE.Group } => {
+    const wRoot = new THREE.Group();
+    const wHeight = 2.15;
+    const openW = Math.min(1.16, wWidth - 0.12);
+    const sideW = Math.max(0, (wWidth - openW) / 2);
+    const wStatic = new THREE.Group();
+
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(wWidth - 0.04, 0.09, wDepth - 0.05), darkWoodMat);
+    plinth.position.set(0, 0.045, -0.02);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(wWidth, wHeight - 0.09, 0.036), oakMat);
+    back.position.set(0, 0.09 + (wHeight - 0.09) / 2, -wDepth / 2 + 0.018);
+    const leftSide = new THREE.Mesh(new THREE.BoxGeometry(0.042, wHeight - 0.09, wDepth), oakMat);
+    leftSide.position.set(-wWidth / 2 + 0.021, 0.09 + (wHeight - 0.09) / 2, 0);
+    leftSide.castShadow = true;
+    const rightSide = leftSide.clone();
+    rightSide.position.x = wWidth / 2 - 0.021;
+    const topCap = new THREE.Mesh(new RoundedBoxGeometry(wWidth + 0.02, 0.052, wDepth + 0.03, 2, 0.014), oakMat);
+    topCap.position.set(0, wHeight - 0.01, 0.01);
+    const botBoard = new THREE.Mesh(new THREE.BoxGeometry(wWidth - 0.04, 0.04, wDepth - 0.04), oakMat);
+    botBoard.position.set(0, 0.1, 0);
+    const midShelf = new THREE.Mesh(new THREE.BoxGeometry(openW - 0.04, 0.036, wDepth - 0.08), oakMat);
+    midShelf.position.set(0, 0.66, -0.02);
+    const hangRod = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, openW - 0.06, 8), metalMat);
+    hangRod.rotation.z = Math.PI / 2;
+    hangRod.position.set(0, 1.82, 0);
+    wStatic.add(plinth, back, leftSide, rightSide, topCap, botBoard, midShelf, hangRod);
+
+    const doorHeight = wHeight - 0.16;
+    if (sideW > 0.16) {
+      const sidePanelL = createFramedDoorPanel(sideW - 0.02, doorHeight, 0.036, oakMat, creamMat, brassMat, 1, false);
+      sidePanelL.position.set(-openW / 2 - sideW / 2, 0.12 + doorHeight / 2, wDepth / 2);
+      const sidePanelR = createFramedDoorPanel(sideW - 0.02, doorHeight, 0.036, oakMat, creamMat, brassMat, -1, false);
+      sidePanelR.position.set(openW / 2 + sideW / 2, 0.12 + doorHeight / 2, wDepth / 2);
+      wStatic.add(sidePanelL, sidePanelR);
+    }
+
+    coats.forEach((hex, idx) => {
+      const cx = -openW * 0.34 + (idx / Math.max(1, coats.length - 1)) * (openW * 0.68);
+      const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.07, 6), metalMat);
+      hanger.position.set(cx, 1.78, 0);
+      const cloth = new THREE.Mesh(
+        new RoundedBoxGeometry(0.17, 0.62 + (idx % 2) * 0.1, 0.085, 2, 0.028),
+        new THREE.MeshLambertMaterial({ color: hex })
+      );
+      cloth.position.set(cx, 1.44, 0);
+      wStatic.add(hanger, cloth);
+    });
+    const knitA = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.09, 0.3, 2, 0.02), creamMat);
+    knitA.position.set(-0.22, 0.17, 0);
+    const knitB = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.085, 0.28, 2, 0.02), sageMat);
+    knitB.position.set(0.22, 0.17, 0);
+    wStatic.add(knitA, knitB);
+    batchLocalPivot(wStatic);
+    wStatic.matrixAutoUpdate = false;
+    wStatic.updateMatrix();
+    wRoot.add(wStatic);
+
+    const leafW = openW / 2 - 0.018;
+    const leftPivot = new THREE.Group();
+    leftPivot.position.set(-openW / 2 + 0.012, 0.12 + doorHeight / 2, wDepth / 2);
+    const leftLeaf = createFramedDoorPanel(leafW, doorHeight, 0.036, oakMat, creamMat, brassMat, 1, false);
+    leftLeaf.position.set(leafW / 2, 0, 0);
+    leftPivot.add(leftLeaf);
+    batchLocalPivot(leftPivot);
+
+    const rightPivot = new THREE.Group();
+    rightPivot.position.set(openW / 2 - 0.012, 0.12 + doorHeight / 2, wDepth / 2);
+    const rightLeaf = createFramedDoorPanel(leafW, doorHeight, 0.036, oakMat, creamMat, brassMat, -1, false);
+    rightLeaf.position.set(-leafW / 2, 0, 0);
+    rightPivot.add(rightLeaf);
+    batchLocalPivot(rightPivot);
+
+    wRoot.add(leftPivot, rightPivot);
+    return { root: wRoot, leftPivot, rightPivot };
+  };
+
+  // 客卧 1（南次卧）可开原木衣柜
+  const guest1WardrobeBuilt = createGuestOpenableWardrobe(1.58, 0.54, ['#d8b9a0', '#96adc0', '#e3d5c3', '#a7b89c']);
+  guest1WardrobeBuilt.root.position.set(2.1, 0, 1.04);
+  group.add(guest1WardrobeBuilt.root);
+  addCol('south-wardrobe', 2.1, 1.04, 1.62, 0.58);
+
+  // 客卧 2（北次卧）可开原木衣柜
+  const guest2WardrobeBuilt = createGuestOpenableWardrobe(1.74, 0.52, ['#c4a48b', '#879d95', '#e4cfc5', '#7b8fa8']);
+  guest2WardrobeBuilt.root.position.set(1.68, 0, -2.84);
+  guest2WardrobeBuilt.root.rotation.y = -Math.PI / 2;
+  group.add(guest2WardrobeBuilt.root);
+  addCol('north-wardrobe', 1.68, -2.84, 0.56, 1.78);
+
+  // 8b. 公卫与主卫可开关并出水的淋浴花洒水流特效组件
+  const createShowerWaterRig = (wx: number, wz: number): ShowerWaterRig => {
+    const sRoot = new THREE.Group();
+    sRoot.position.set(wx, 0, wz);
+    const hitProxy = new THREE.Mesh(
+      new THREE.BoxGeometry(0.56, 2.05, 0.56),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    hitProxy.position.set(-0.14, 1.05, 0);
+    sRoot.add(hitProxy);
+
+    const streamsGroup = new THREE.Group();
+    streamsGroup.visible = false;
+    const dropMat = new THREE.MeshBasicMaterial({ color: '#baeaff', transparent: true, opacity: 0.72, depthWrite: false });
+    const dropGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 0.14, 5);
+    const droplets: Array<{ mesh: THREE.Mesh; phase: number; speed: number }> = [];
+    for (let i = 0; i < 20; i += 1) {
+      const ang = (i / 20) * Math.PI * 2 + (i % 3) * 0.25;
+      const rad = (i % 4) * 0.028 + 0.015;
+      const drop = new THREE.Mesh(dropGeo, dropMat);
+      drop.position.set(Math.cos(ang) * rad, 1.2, Math.sin(ang) * rad);
+      streamsGroup.add(drop);
+      droplets.push({ mesh: drop, phase: (i * 0.17) % 1, speed: 1.55 + (i % 3) * 0.22 });
+    }
+    const mistCone = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.095, 0.21, 1.94, 14, 1, true),
+      new THREE.MeshBasicMaterial({ color: '#d7f3ff', transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide })
+    );
+    mistCone.position.y = 0.99;
+    streamsGroup.add(mistCone);
+
+    const ripples: THREE.Mesh[] = [];
+    for (let r = 0; r < 2; r += 1) {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.11, 0.14, 20),
+        new THREE.MeshBasicMaterial({ color: '#bce9ff', transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.015;
+      streamsGroup.add(ring);
+      ripples.push(ring);
+    }
+
+    sRoot.add(streamsGroup);
+    group.add(sRoot);
+    return { root: sRoot, streamsGroup, droplets, ripples };
+  };
+  const guestShowerRig = createShowerWaterRig(-1.17, 2.98);
+  const masterShowerRig = createShowerWaterRig(2.53, -2.74);
+
+  // 8c. 阳台多分区储物柜（上层开放三格 + 中层双抽屉 + 下层双开门；第二层抽屉可抽出，内藏可拆糖衣并吃掉的棒棒糖）
+  const balconyCabinet = new THREE.Group();
+  balconyCabinet.position.set(-1.18, 0, -4.68);
+  balconyCabinet.rotation.y = -Math.PI / 2;
+  const bcStatic = new THREE.Group();
+  const bcW = 1.12;
+  const bcH = 1.48;
+  const bcD = 0.54;
+
+  // 外框、隔板与上下分格
+  const bcBack = new THREE.Mesh(new THREE.BoxGeometry(bcW, bcH, 0.032), oakMat);
+  bcBack.position.set(0, bcH / 2, -bcD / 2 + 0.016);
+  const bcSideL = new THREE.Mesh(new THREE.BoxGeometry(0.04, bcH, bcD), oakMat);
+  bcSideL.position.set(-bcW / 2 + 0.02, bcH / 2, 0);
+  bcSideL.castShadow = true;
+  const bcSideR = bcSideL.clone();
+  bcSideR.position.x = bcW / 2 - 0.02;
+  const bcTop = new THREE.Mesh(new RoundedBoxGeometry(bcW + 0.02, 0.04, bcD + 0.02, 2, 0.012), oakMat);
+  bcTop.position.set(0, bcH - 0.015, 0);
+  const bcPlinth = new THREE.Mesh(new THREE.BoxGeometry(bcW - 0.04, 0.06, bcD - 0.04), darkWoodMat);
+  bcPlinth.position.set(0, 0.03, -0.01);
+  // 分隔层板：y=0.46 下柜顶，y=0.96 中抽屉区顶
+  [0.46, 0.96].forEach((sy) => {
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(bcW - 0.08, 0.032, bcD - 0.04), oakMat);
+    shelf.position.set(0, sy, 0);
+    bcStatic.add(shelf);
+  });
+  // 上层开放储物区两条竖隔板（划分三个开放储物格）
+  [-0.18, 0.18].forEach((dx) => {
+    const divider = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.49, bcD - 0.05), oakMat);
+    divider.position.set(dx, 1.21, 0);
+    bcStatic.add(divider);
+  });
+  // 开放格内的藤编篮、折叠毛巾与小花罐装饰
+  const wovenBasket = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.2, 0.34, 2, 0.025), darkWoodMat);
+  wovenBasket.position.set(-0.36, 1.08, 0.02);
+  const towelA = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.07, 0.28, 2, 0.02), creamMat);
+  towelA.position.set(0, 1.015, 0.02);
+  const towelB = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.065, 0.26, 2, 0.02), sageMat);
+  towelB.position.set(0, 1.08, 0.02);
+  const cubbyJar = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.16, 10), whiteMat);
+  cubbyJar.position.set(0.35, 1.06, 0.02);
+  // 中层第一层固定抽屉（y = 0.83）
+  const bcDrawer1 = createFramedDoorPanel(bcW - 0.1, 0.21, 0.032, creamMat, insetCreamMat, brassMat, 1, true);
+  bcDrawer1.position.set(0, 0.83, bcD / 2 - 0.01);
+  // 下层双开门储物区（y ∈ [0.07, 0.45]）
+  const bcDoorL = createFramedDoorPanel((bcW - 0.12) / 2, 0.36, 0.032, creamMat, insetCreamMat, brassMat, 1, false);
+  bcDoorL.position.set(-(bcW - 0.1) / 4, 0.26, bcD / 2 - 0.01);
+  const bcDoorR = createFramedDoorPanel((bcW - 0.12) / 2, 0.36, 0.032, creamMat, insetCreamMat, brassMat, -1, false);
+  bcDoorR.position.set((bcW - 0.1) / 4, 0.26, bcD / 2 - 0.01);
+  const bcTopPlant = createMiniTablePlant(1.35, true);
+  bcTopPlant.position.set(0.28, bcH + 0.005, 0);
+  bcStatic.add(bcBack, bcSideL, bcSideR, bcTop, bcPlinth, wovenBasket, towelA, towelB, cubbyJar, bcDrawer1, bcDoorL, bcDoorR, bcTopPlant);
+  batchLocalPivot(bcStatic);
+  bcStatic.matrixAutoUpdate = false;
+  bcStatic.updateMatrix();
+  balconyCabinet.add(bcStatic);
+
+  // 阳台柜第二层可抽出抽屉（位于 y = 0.59，沿局部 +Z 即世界 -X 向阳台滑出）
+  const balconyDrawerPivot = new THREE.Group();
+  balconyDrawerPivot.position.set(0, 0.59, 0);
+  const bcDrwStatic = new THREE.Group();
+  const bcDrwBot = new THREE.Mesh(new THREE.BoxGeometry(bcW - 0.12, 0.02, bcD - 0.08), oakMat);
+  bcDrwBot.position.set(0, -0.075, 0);
+  const bcDrwL = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.14, bcD - 0.08), oakMat);
+  bcDrwL.position.set(-(bcW - 0.14) / 2, -0.01, 0);
+  const bcDrwR = bcDrwL.clone();
+  bcDrwR.position.x = (bcW - 0.14) / 2;
+  const bcDrwBack = new THREE.Mesh(new THREE.BoxGeometry(bcW - 0.12, 0.14, 0.022), oakMat);
+  bcDrwBack.position.set(0, -0.01, -(bcD - 0.08) / 2);
+  const bcDrwFace = createFramedDoorPanel(bcW - 0.1, 0.21, 0.032, creamMat, insetCreamMat, brassMat, 1, true);
+  bcDrwFace.position.set(0, 0, bcD / 2 - 0.01);
+  bcDrwStatic.add(bcDrwBot, bcDrwL, bcDrwR, bcDrwBack, bcDrwFace);
+  batchLocalPivot(bcDrwStatic);
+  balconyDrawerPivot.add(bcDrwStatic);
+
+  // 抽屉里的草莓旋涡棒棒糖 + 透明玻璃纸糖衣（支持先剥开糖衣，再吃掉棒棒糖）
+  const lollipopRoot = new THREE.Group();
+  lollipopRoot.position.set(0, -0.04, 0.05);
+  lollipopRoot.rotation.y = 0.35;
+  const lollipopCandy = new THREE.Group();
+  const candyStick = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.16, 8), whiteMat);
+  candyStick.rotation.z = Math.PI / 2;
+  candyStick.position.set(-0.07, 0, 0);
+  const candyDisc = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.052, 0.052, 0.022, 18),
+    new THREE.MeshLambertMaterial({ color: '#f46d86' })
+  );
+  candyDisc.position.set(0.04, 0, 0);
+  const candySwirlOuter = new THREE.Mesh(new THREE.TorusGeometry(0.033, 0.0055, 6, 18), whiteMat);
+  candySwirlOuter.rotation.x = Math.PI / 2;
+  candySwirlOuter.position.set(0.04, 0.011, 0);
+  const candySwirlInner = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.0048, 6, 14), whiteMat);
+  candySwirlInner.rotation.x = Math.PI / 2;
+  candySwirlInner.position.set(0.04, 0.012, 0);
+  lollipopCandy.add(candyStick, candyDisc, candySwirlOuter, candySwirlInner);
+
+  // 透明脆感棒棒糖糖衣（含两侧扎口小耳朵与金色扎丝）
+  const lollipopWrapper = new THREE.Group();
+  const wrapMat = new THREE.MeshStandardMaterial({
+    color: '#fff6fb',
+    transparent: true,
+    opacity: 0.52,
+    roughness: 0.18,
+    metalness: 0.12,
+    depthWrite: false
+  });
+  const wrapShell = new THREE.Mesh(new THREE.SphereGeometry(0.064, 14, 10), wrapMat);
+  wrapShell.scale.set(1.06, 0.56, 1.06);
+  wrapShell.position.set(0.04, 0.002, 0);
+  const wrapTailL = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.048, 7), wrapMat);
+  wrapTailL.rotation.z = -Math.PI / 2;
+  wrapTailL.position.set(-0.035, 0.002, 0);
+  const wrapTailR = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.044, 7), wrapMat);
+  wrapTailR.rotation.z = Math.PI / 2;
+  wrapTailR.position.set(0.115, 0.002, 0);
+  const wrapTie = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.003, 6, 10), brassMat);
+  wrapTie.rotation.y = Math.PI / 2;
+  wrapTie.position.set(-0.016, 0.002, 0);
+  lollipopWrapper.add(wrapShell, wrapTailL, wrapTailR, wrapTie);
+
+  lollipopRoot.add(lollipopCandy, lollipopWrapper);
+  balconyDrawerPivot.add(lollipopRoot);
+  balconyCabinet.add(balconyDrawerPivot);
+  group.add(balconyCabinet);
+  addCol('balcony-shelf', -1.18, -4.68, 0.58, 1.14);
 
   // 9. 客卧1（靠公卫南次卧）全原木色书桌（0.76, 0, 3.54；主卧书桌已按要求去掉，绘本与抽屉礼盒 #3 迁至此原木书桌）
   const studyDeskGroup = new THREE.Group();
@@ -979,23 +1383,7 @@ export function buildInteractiveProps(): PropsBuildResult {
   studyDeskGroup.add(deskChair);
   staticPropsDecor.add(studyDeskGroup);
 
-  const storybook = new THREE.Group();
-  storybook.position.set(0.92, 0.785, 3.52);
-  storybook.rotation.y = Math.PI + 0.12;
-  const pageMat = new THREE.MeshLambertMaterial({ color: '#fbf7ee' });
-  const bookCover = new THREE.Mesh(new RoundedBoxGeometry(0.4, 0.025, 0.3, 2, 0.008), new THREE.MeshLambertMaterial({ color: '#b57459' }));
-  const pageLeft = new THREE.Mesh(new RoundedBoxGeometry(0.185, 0.03, 0.27, 2, 0.008), pageMat);
-  pageLeft.position.set(-0.095, 0.015, 0);
-  pageLeft.rotation.z = 0.06;
-  const pageRight = new THREE.Mesh(new RoundedBoxGeometry(0.185, 0.03, 0.27, 2, 0.008), pageMat);
-  pageRight.position.set(0.095, 0.015, 0);
-  pageRight.rotation.z = -0.06;
-  storybook.add(bookCover, pageLeft, pageRight);
-  batchLocalPivot(storybook);
-  storybook.matrixAutoUpdate = false;
-  storybook.updateMatrix();
-
-  // 可向北滑出的客卧1原木书桌顶层抽屉（世界坐标 0.42, 0.56, 3.28，旋转 π 朝向北侧）
+  // 可向北滑出的客卧1原木书桌顶层抽屉（世界坐标 0.42, 0.56, 3.28，旋转 π 朝向北侧；桌上手绘板已按要求移除）
   const deskDrawerPivot = new THREE.Group();
   deskDrawerPivot.position.set(0.42, 0.56, 3.28);
   deskDrawerPivot.rotation.y = Math.PI;
@@ -1012,7 +1400,7 @@ export function buildInteractiveProps(): PropsBuildResult {
   deskGiftBuilt.root.position.set(0, 0.03, -0.15);
   deskDrawerPivot.add(deskGiftBuilt.root);
 
-  group.add(storybook, deskDrawerPivot);
+  group.add(deskDrawerPivot);
   addCol('study-desk', 0.76, 3.54, 1.16, 0.58);
   addCol('study-chair', 0.94, 3.12, 0.42, 0.4);
 
@@ -1046,6 +1434,49 @@ export function buildInteractiveProps(): PropsBuildResult {
   coffeeMugOnTray.position.set(0, 0.04, 0.16);
   coffeeMachine.add(cmStatic, coffeeMugOnTray);
   group.add(coffeeMachine);
+
+  // 10b. 厨房双开门冰箱上的 9 枚环球旅行城市冰箱贴（东京、京都、香港、桂林、阳朔、大理、丽江、曼谷、普吉岛）
+  const fridgeMagnets = new THREE.Group();
+  fridgeMagnets.position.set(-5.295, 0, -1.61);
+  fridgeMagnets.rotation.y = -Math.PI / 2;
+  const magnetCities: Array<{ city: FridgeMagnetCityId; x: number; y: number; tilt: number }> = [
+    { city: 'tokyo', x: -0.185, y: 1.42, tilt: 0.05 },
+    { city: 'kyoto', x: -0.025, y: 1.415, tilt: -0.04 },
+    { city: 'hongkong', x: 0.135, y: 1.425, tilt: 0.035 },
+    { city: 'guilin', x: -0.182, y: 1.21, tilt: -0.045 },
+    { city: 'yangshuo', x: -0.022, y: 1.205, tilt: 0.04 },
+    { city: 'dali', x: 0.132, y: 1.212, tilt: -0.05 },
+    { city: 'lijiang', x: -0.185, y: 0.995, tilt: 0.04 },
+    { city: 'bangkok', x: -0.025, y: 0.99, tilt: -0.035 },
+    { city: 'phuket', x: 0.135, y: 0.998, tilt: 0.05 }
+  ];
+  const magnetBodyMat = new THREE.MeshLambertMaterial({ color: '#fffdf7' });
+  magnetCities.forEach(({ city, x, y, tilt }) => {
+    const tile = new THREE.Group();
+    tile.position.set(x, y, 0.005);
+    tile.rotation.z = tilt;
+    const plaque = new THREE.Mesh(new RoundedBoxGeometry(0.134, 0.146, 0.011, 2, 0.004), magnetBodyMat);
+    const tex = createFridgeMagnetTexture(city);
+    const faceMat = new THREE.MeshStandardMaterial({
+      map: tex,
+      emissive: '#ffffff',
+      emissiveMap: tex,
+      emissiveIntensity: 0.24,
+      roughness: 0.34
+    });
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.126, 0.138), faceMat);
+    face.position.z = 0.0062;
+    tile.add(plaque, face);
+    fridgeMagnets.add(tile);
+  });
+  // 覆盖冰箱贴区域的轻量点击拾取背板（透明不渲染像素但支持鼠标点击放大）
+  const magnetHitPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.5, 0.64),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+  );
+  magnetHitPlane.position.set(-0.025, 1.205, 0.002);
+  fridgeMagnets.add(magnetHitPlane);
+  group.add(fridgeMagnets);
 
   // 11. 餐厅橡木长餐桌、南北四把软垫餐椅（呼应酷家乐平面图）与 5 支蜡烛生日蛋糕（-2.90, 0, 1.68）
   const diningGroup = new THREE.Group();
@@ -1183,7 +1614,17 @@ export function buildInteractiveProps(): PropsBuildResult {
     group,
     colliders,
     wardrobeDoors: { leftPivot: leftDoorPivot, rightPivot: rightDoorPivot },
+    guest1WardrobeDoors: { leftPivot: guest1WardrobeBuilt.leftPivot, rightPivot: guest1WardrobeBuilt.rightPivot },
+    guest2WardrobeDoors: { leftPivot: guest2WardrobeBuilt.leftPivot, rightPivot: guest2WardrobeBuilt.rightPivot },
     deskDrawerPivot,
+    masterNightstandDrawerPivot,
+    balconyDrawerPivot,
+    lollipopWrapper,
+    lollipopCandy,
+    showers: {
+      guest: guestShowerRig,
+      master: masterShowerRig
+    },
     giftLids: {
       living: livingGiftBuilt.lidPivot,
       wardrobe: wardrobeGiftBuilt.lidPivot,
@@ -1194,6 +1635,7 @@ export function buildInteractiveProps(): PropsBuildResult {
       wardrobe: wardrobeGiftBuilt.glowMat,
       desk: deskGiftBuilt.glowMat
     },
+    livingLuluPivot: livingGiftBuilt.luluPivot,
     lamps: {
       livingLight: livingLampLight,
       livingShadeMat,
@@ -1214,7 +1656,10 @@ export function buildInteractiveProps(): PropsBuildResult {
       sofaStandPos: new THREE.Vector3(-2.22, 0, -2.35),
       cakePos: new THREE.Vector3(-2.58, 0.44, 1.1),
       cakeYaw: 0,
-      cakeStandPos: new THREE.Vector3(-2.58, 0, 0.42)
+      cakeStandPos: new THREE.Vector3(-2.58, 0, 0.42),
+      masterBedPos: new THREE.Vector3(5.06, 0.62, 1.24),
+      masterBedYaw: -Math.PI / 2,
+      masterBedStandPos: new THREE.Vector3(4.12, 0, 1.24)
     },
     propRoots: {
       flowerStand,
@@ -1224,11 +1669,18 @@ export function buildInteractiveProps(): PropsBuildResult {
       livingTv,
       wardrobe,
       wardrobeGift: wardrobeGiftBuilt.root,
+      guest1Wardrobe: guest1WardrobeBuilt.root,
+      guest2Wardrobe: guest2WardrobeBuilt.root,
       bedsideLamp,
-      storybook,
+      masterNightstand: masterNightstandDrawerPivot,
+      masterBed: masterBedProxy,
+      guestShower: guestShowerRig.root,
+      masterShower: masterShowerRig.root,
+      balconyCabinet,
       deskDrawer: deskDrawerPivot,
       deskGift: deskGiftBuilt.root,
       coffeeMachine,
+      fridgeMagnets,
       birthdayCake
     }
   };

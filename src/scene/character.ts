@@ -8,6 +8,7 @@ export class ChibiCharacter {
   public readonly headGroup = new THREE.Group();
   public readonly leftArmPivot = new THREE.Group();
   public readonly rightArmPivot = new THREE.Group();
+  public readonly rightForearmPivot = new THREE.Group();
   public readonly leftLegPivot = new THREE.Group();
   public readonly rightLegPivot = new THREE.Group();
   public readonly backSocket = new THREE.Group();
@@ -22,6 +23,7 @@ export class ChibiCharacter {
   private walkPhase = 0;
   private blinkTimer = 2.4;
   private sitting = false;
+  private lying = false;
 
   constructor() {
     this.root.name = 'chibi-character';
@@ -129,7 +131,7 @@ export class ChibiCharacter {
     this.backpackMesh.visible = false;
     this.backSocket.add(this.backpackMesh);
 
-    // 4. 藏青短袖与纤细露肤手臂
+    // 4. 藏青短袖与可弯曲肘关节手臂（端咖啡或捧花时小臂自然弯起、手心保持水平不泼洒）
     const buildArm = (xOffset: number, isRight: boolean): THREE.Group => {
       const pivot = new THREE.Group();
       pivot.position.set(xOffset, 0.82, 0);
@@ -140,19 +142,26 @@ export class ChibiCharacter {
       shortSleeve.castShadow = true;
       pivot.add(shortSleeve);
 
-      const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.036, 0.19, 10), skinMat);
-      forearm.position.set(isRight ? 0.016 : -0.016, -0.195, 0);
-      forearm.castShadow = true;
-      pivot.add(forearm);
-
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), skinMat);
-      hand.position.set(isRight ? 0.016 : -0.016, -0.305, 0.008);
-      hand.castShadow = true;
-      pivot.add(hand);
-
       if (isRight) {
-        this.rightHandSocket.position.set(0.016, -0.305, 0.075);
-        pivot.add(this.rightHandSocket);
+        this.rightForearmPivot.position.set(0.016, -0.12, 0);
+        const elbowJoint = new THREE.Mesh(new THREE.SphereGeometry(0.039, 10, 8), skinMat);
+        const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.039, 0.035, 0.165, 10), skinMat);
+        forearm.position.set(0, -0.082, 0);
+        forearm.castShadow = true;
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 8), skinMat);
+        hand.position.set(0, -0.175, 0.008);
+        hand.castShadow = true;
+        this.rightHandSocket.position.set(0, -0.185, 0.015);
+        this.rightForearmPivot.add(elbowJoint, forearm, hand, this.rightHandSocket);
+        pivot.add(this.rightForearmPivot);
+      } else {
+        const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.036, 0.19, 10), skinMat);
+        forearm.position.set(-0.016, -0.195, 0);
+        forearm.castShadow = true;
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), skinMat);
+        hand.position.set(-0.016, -0.305, 0.008);
+        hand.castShadow = true;
+        pivot.add(forearm, hand);
       }
       return pivot;
     };
@@ -305,6 +314,10 @@ export class ChibiCharacter {
   /** 切换人物坐下/起身状态并定位到指定座位 */
   public setSitting(sitting: boolean, seatPos?: THREE.Vector3, seatYaw?: number): void {
     this.sitting = sitting;
+    if (sitting) {
+      this.lying = false;
+      this.bodyPivot.rotation.x = 0;
+    }
     if (sitting && seatPos) {
       this.root.position.set(seatPos.x, 0, seatPos.z);
       if (seatYaw !== undefined) {
@@ -313,6 +326,23 @@ export class ChibiCharacter {
       this.bodyPivot.position.y = seatPos.y - 0.34;
       return;
     }
+    this.bodyPivot.position.y = 0;
+  }
+
+  /** 切换人物平躺到主卧大床/起身状态 */
+  public setLying(lying: boolean, bedPos?: THREE.Vector3, bedYaw?: number): void {
+    this.lying = lying;
+    if (lying && bedPos) {
+      this.sitting = false;
+      this.root.position.set(bedPos.x, 0, bedPos.z);
+      if (bedYaw !== undefined) {
+        this.root.rotation.y = bedYaw;
+      }
+      this.bodyPivot.position.y = bedPos.y;
+      this.bodyPivot.rotation.x = -Math.PI / 2;
+      return;
+    }
+    this.bodyPivot.rotation.x = 0;
     this.bodyPivot.position.y = 0;
   }
 
@@ -331,6 +361,22 @@ export class ChibiCharacter {
       this.rightEye.scale.y = 1.24;
     }
 
+    if (this.lying) {
+      const lieBlend = 1 - Math.exp(-10 * dt);
+      this.leftLegPivot.rotation.x = THREE.MathUtils.lerp(this.leftLegPivot.rotation.x, 0, lieBlend);
+      this.rightLegPivot.rotation.x = THREE.MathUtils.lerp(this.rightLegPivot.rotation.x, 0, lieBlend);
+      this.skirtPivot.rotation.x = THREE.MathUtils.lerp(this.skirtPivot.rotation.x, 0, lieBlend);
+      this.skirtPivot.rotation.z = THREE.MathUtils.lerp(this.skirtPivot.rotation.z, 0, lieBlend);
+      this.skirtPivot.position.z = THREE.MathUtils.lerp(this.skirtPivot.position.z, 0, lieBlend);
+      this.backHairPivot.rotation.x = THREE.MathUtils.lerp(this.backHairPivot.rotation.x, 0.04, lieBlend);
+      this.leftArmPivot.rotation.x = THREE.MathUtils.lerp(this.leftArmPivot.rotation.x, -0.06, lieBlend);
+      this.rightArmPivot.rotation.x = THREE.MathUtils.lerp(this.rightArmPivot.rotation.x, -0.06, lieBlend);
+      this.rightForearmPivot.rotation.x = THREE.MathUtils.lerp(this.rightForearmPivot.rotation.x, this.heldItem ? -0.6 : 0, lieBlend);
+      this.rightHandSocket.rotation.x = 0;
+      this.headGroup.rotation.y = Math.sin(performance.now() * 0.0009) * 0.08;
+      return;
+    }
+
     if (this.sitting) {
       const sitBlend = 1 - Math.exp(-10 * dt);
       this.leftLegPivot.rotation.x = THREE.MathUtils.lerp(this.leftLegPivot.rotation.x, -1.28, sitBlend);
@@ -339,8 +385,12 @@ export class ChibiCharacter {
       this.skirtPivot.position.z = THREE.MathUtils.lerp(this.skirtPivot.position.z, 0.06, sitBlend);
       this.backHairPivot.rotation.x = THREE.MathUtils.lerp(this.backHairPivot.rotation.x, 0.12, sitBlend);
       this.leftArmPivot.rotation.x = THREE.MathUtils.lerp(this.leftArmPivot.rotation.x, -0.35, sitBlend);
-      const rightTargetArm = this.heldItem ? -0.82 : -0.35;
-      this.rightArmPivot.rotation.x = THREE.MathUtils.lerp(this.rightArmPivot.rotation.x, rightTargetArm, sitBlend);
+      const rightUpperTarget = this.heldItem ? -0.22 : -0.35;
+      const rightElbowTarget = this.heldItem ? -1.26 : -0.28;
+      this.rightArmPivot.rotation.x = THREE.MathUtils.lerp(this.rightArmPivot.rotation.x, rightUpperTarget, sitBlend);
+      this.rightForearmPivot.rotation.x = THREE.MathUtils.lerp(this.rightForearmPivot.rotation.x, rightElbowTarget, sitBlend);
+      // 反向抵消大臂与小臂俯仰角，让手持咖啡杯/花束始终保持水平直立不倾洒
+      this.rightHandSocket.rotation.x = this.heldItem ? -(this.rightArmPivot.rotation.x + this.rightForearmPivot.rotation.x) : 0;
       this.headGroup.rotation.y = Math.sin(performance.now() * 0.0011) * 0.06;
       return;
     }
@@ -358,7 +408,16 @@ export class ChibiCharacter {
       this.skirtPivot.position.z = THREE.MathUtils.lerp(this.skirtPivot.position.z, 0, 1 - Math.exp(-10 * dt));
       this.backHairPivot.rotation.x = 0.09 + Math.abs(Math.sin(this.walkPhase)) * 0.06;
       this.leftArmPivot.rotation.x = -swing * 0.78;
-      this.rightArmPivot.rotation.x = this.heldItem ? -0.78 + swing * 0.16 : swing * 0.78;
+      if (this.heldItem) {
+        const elbowBlend = 1 - Math.exp(-12 * dt);
+        this.rightArmPivot.rotation.x = THREE.MathUtils.lerp(this.rightArmPivot.rotation.x, -0.18 + swing * 0.08, elbowBlend);
+        this.rightForearmPivot.rotation.x = THREE.MathUtils.lerp(this.rightForearmPivot.rotation.x, -1.28, elbowBlend);
+        this.rightHandSocket.rotation.x = -(this.rightArmPivot.rotation.x + this.rightForearmPivot.rotation.x);
+      } else {
+        this.rightArmPivot.rotation.x = swing * 0.78;
+        this.rightForearmPivot.rotation.x = THREE.MathUtils.lerp(this.rightForearmPivot.rotation.x, 0, 1 - Math.exp(-12 * dt));
+        this.rightHandSocket.rotation.x = 0;
+      }
       this.bodyPivot.position.y = Math.abs(Math.sin(this.walkPhase)) * 0.032;
       this.headGroup.rotation.y = THREE.MathUtils.lerp(this.headGroup.rotation.y, 0, 1 - Math.exp(-8 * dt));
       return;
@@ -372,8 +431,11 @@ export class ChibiCharacter {
     this.skirtPivot.position.z = THREE.MathUtils.lerp(this.skirtPivot.position.z, 0, idleBlend);
     this.backHairPivot.rotation.x = THREE.MathUtils.lerp(this.backHairPivot.rotation.x, 0.02, idleBlend);
     this.leftArmPivot.rotation.x = THREE.MathUtils.lerp(this.leftArmPivot.rotation.x, 0, idleBlend);
-    const rightIdle = this.heldItem ? -0.78 : 0;
-    this.rightArmPivot.rotation.x = THREE.MathUtils.lerp(this.rightArmPivot.rotation.x, rightIdle, idleBlend);
+    const rightIdleUpper = this.heldItem ? -0.18 : 0;
+    const rightIdleElbow = this.heldItem ? -1.28 : 0;
+    this.rightArmPivot.rotation.x = THREE.MathUtils.lerp(this.rightArmPivot.rotation.x, rightIdleUpper, idleBlend);
+    this.rightForearmPivot.rotation.x = THREE.MathUtils.lerp(this.rightForearmPivot.rotation.x, rightIdleElbow, idleBlend);
+    this.rightHandSocket.rotation.x = this.heldItem ? -(this.rightArmPivot.rotation.x + this.rightForearmPivot.rotation.x) : 0;
     const breathe = Math.sin(performance.now() * 0.0022) * 0.012;
     this.headGroup.position.y = 1.07 + breathe;
   }

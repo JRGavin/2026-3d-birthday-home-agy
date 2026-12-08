@@ -24,11 +24,12 @@ export interface GiftConfig {
   order: number;
   badge: string;
   title: string;
-  subtitle: string;
+  subtitle?: string;
   message: string;
-  clue: string;
-  roomHint: string;
+  clue?: string;
+  roomHint?: string;
   image?: string;
+  hidden?: boolean;
 }
 
 /** 绘本跨页配置 */
@@ -110,10 +111,17 @@ export type InteractableId =
   | 'wardrobe'
   | 'wardrobe-gift'
   | 'bedside-lamp'
-  | 'storybook'
+  | 'master-nightstand'
+  | 'master-bed'
+  | 'guest1-wardrobe'
+  | 'guest2-wardrobe'
+  | 'guest-shower'
+  | 'master-shower'
+  | 'balcony-drawer'
   | 'desk-drawer'
   | 'desk-gift'
   | 'coffee-machine'
+  | 'fridge-magnets'
   | 'birthday-cake';
 
 /** 场景可交互对象描述 */
@@ -125,6 +133,10 @@ export interface InteractableItem {
   allowedSpaces: SpaceId[];
   interactRadius: number;
   priority: number;
+  /** 隐藏交互项：底部不显示 [E] 提示条，但正对靠近按 E 或点击仍可触发 */
+  silentPrompt?: boolean;
+  /** 极少数特殊状态（如已坐在沙发上时起身）允许豁免正脸朝向判定 */
+  allowWithoutFacing?: () => boolean;
   isAvailable: () => boolean;
   getPrompt: () => string;
   getFocusTarget?: () => CameraFocusTarget;
@@ -140,8 +152,16 @@ export interface AppState {
   candlesLit: boolean;
   isSitting: boolean;
   sitTarget: 'sofa' | 'cake' | null;
+  isLying: boolean;
   wardrobeOpen: boolean;
+  guest1WardrobeOpen: boolean;
+  guest2WardrobeOpen: boolean;
   drawerOpen: boolean;
+  masterNightstandOpen: boolean;
+  balconyDrawerOpen: boolean;
+  lollipopStage: 'wrapped' | 'unwrapped' | 'eaten';
+  guestShowerOn: boolean;
+  masterShowerOn: boolean;
   livingLampOn: boolean;
   bedsideLampOn: boolean;
   tvOn: boolean;

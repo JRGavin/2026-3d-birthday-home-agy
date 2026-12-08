@@ -84,6 +84,20 @@ export class CozyAudioManager {
     this.playNoiseBurst(0.45, 780, 0.08);
   }
 
+  /** 播放淋浴水阀开关与水流洒下音效 */
+  public playWaterToggle(on: boolean): void {
+    this.playTone(on ? 380 : 460, on ? 560 : 280, 0.14, 'sine', 0.05);
+    if (on) {
+      setTimeout(() => this.playNoiseBurst(0.55, 2200, 0.055), 80);
+    }
+  }
+
+  /** 播放拆棒棒糖糖衣的清脆沙沙声 */
+  public playCandyUnwrap(): void {
+    this.playNoiseBurst(0.18, 2800, 0.06);
+    setTimeout(() => this.playTone(720, 960, 0.12, 'triangle', 0.05), 110);
+  }
+
   /** 播放生日快乐温情分解和弦 */
   public playBirthdayChord(): void {
     const melody = [392.0, 392.0, 440.0, 392.0, 523.25, 493.88];

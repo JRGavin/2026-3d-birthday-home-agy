@@ -475,30 +475,6 @@ function createBedroomBed(
   return bed;
 }
 
-/** 创建次卧通顶衣柜（支持原木色或深灰现代两种风格） */
-function createStaticWardrobe(width: number, palette: SharedHousePalette, woodTone: 'oak' | 'charcoal' = 'oak', depth = 0.54): THREE.Group {
-  const w = new THREE.Group();
-  const h = 2.15;
-  const bodyMat = woodTone === 'oak' ? palette.oakMat : palette.charcoalMat;
-  const frameMat = woodTone === 'oak' ? palette.oakMat : palette.charcoalMat;
-  const insetMat = woodTone === 'oak' ? palette.creamMat : palette.stoveDarkMat;
-
-  const body = new THREE.Mesh(new RoundedBoxGeometry(width, h, depth, 2, 0.02), bodyMat);
-  body.position.y = h / 2;
-  body.castShadow = true;
-  w.add(body);
-
-  const doors = Math.max(2, Math.round(width / 0.48));
-  const doorW = (width - 0.08) / doors;
-  for (let i = 0; i < doors; i += 1) {
-    const dx = -width / 2 + 0.04 + doorW * (i + 0.5);
-    const panel = createShakerDoor(doorW - 0.02, h - 0.14, 0.03, frameMat, insetMat, palette.brassMat, 'side-v', i % 2 === 0 ? 1 : -1);
-    panel.position.set(dx, h / 2, depth / 2 + 0.01);
-    w.add(panel);
-  }
-  return w;
-}
-
 /** 按酷家乐实景尺寸构建完整的 3室2厅2卫1厨 + 阳光阳台 + 门前草坪花草 3D 小屋 */
 export function buildHouseScene(): HouseBuildResult {
   const group = new THREE.Group();
@@ -1047,17 +1023,7 @@ export function buildHouseScene(): HouseBuildResult {
   group.add(laundryGroup);
   addBoxCollider(colliders, 'balcony-laundry', -6.44, -4.68, 0.66, 1.34);
 
-  // 阳台右端原木收纳架（已去掉晾衣架，保留开阔半开放阳台活动区）
-  const balShelf = new THREE.Group();
-  balShelf.position.set(-1.18, 0, -4.68);
-  const bsFrame = new THREE.Mesh(new RoundedBoxGeometry(0.54, 1.48, 1.12, 2, 0.02), palette.oakMat);
-  bsFrame.position.y = 0.74;
-  bsFrame.castShadow = true;
-  const balPlant = createOrganicPlant(0.72, palette, true, true);
-  balPlant.position.set(0, 1.48, 0.25);
-  balShelf.add(bsFrame, balPlant);
-  group.add(balShelf);
-  addBoxCollider(colliders, 'balcony-shelf', -1.18, -4.68, 0.58, 1.14);
+  // 阳台右端多分区可抽拉储物柜已迁至 propsBuilder 实现互动（含第二层抽屉与棒棒糖）
 
   // =========================================================================
   // 5. 厨房（U 型统一灰色台面 + 拿→洗→切→炒黄金动线：冰箱→东侧水槽→北窗砧板→西侧铁炒锅）
@@ -1178,12 +1144,10 @@ export function buildHouseScene(): HouseBuildResult {
   const fridgeSeam = new THREE.Mesh(new THREE.BoxGeometry(0.615, 0.018, 0.635), palette.stoveDarkMat);
   fridgeSeam.position.y = 0.6;
   const fridgeHandleA = new THREE.Mesh(new RoundedBoxGeometry(0.024, 0.32, 0.036, 2, 0.008), palette.metalMat);
-  fridgeHandleA.position.set(-0.312, 1.02, 0.14);
+  fridgeHandleA.position.set(-0.312, 1.02, 0.24);
   const fridgeHandleB = new THREE.Mesh(new RoundedBoxGeometry(0.024, 0.2, 0.036, 2, 0.008), palette.metalMat);
-  fridgeHandleB.position.set(-0.312, 0.38, 0.14);
-  const stickyNote = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.11, 0.11), new THREE.MeshLambertMaterial({ color: '#f4df9a' }));
-  stickyNote.position.set(-0.305, 1.25, -0.06);
-  fridgeGroup.add(fridgeTop, fridgeBot, fridgeSeam, fridgeHandleA, fridgeHandleB, stickyNote);
+  fridgeHandleB.position.set(-0.312, 0.38, 0.24);
+  fridgeGroup.add(fridgeTop, fridgeBot, fridgeSeam, fridgeHandleA, fridgeHandleB);
   kitchenGroup.add(fridgeGroup);
   group.add(kitchenGroup);
 
@@ -1332,9 +1296,9 @@ export function buildHouseScene(): HouseBuildResult {
   const msFrameTop = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.036, 0.04), palette.blackFrameMat);
   msFrameTop.position.y = 2.02;
   const msFramePost = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.02, 0.04), palette.blackFrameMat);
-  msFramePost.position.set(0.18, 1.01, 0);
-  const msGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 1.98), showerGlassMat);
-  msGlass.position.set(-0.28, 1.01, 0);
+  msFramePost.position.set(0.06, 1.01, 0);
+  const msGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.98), showerGlassMat);
+  msGlass.position.set(-0.34, 1.01, 0);
   masterShowerScreen.add(msFrameTop, msFramePost, msGlass);
 
   const masterShowerUnit = createShowerAssembly(palette);
@@ -1344,7 +1308,7 @@ export function buildHouseScene(): HouseBuildResult {
   group.add(masterVanity, masterToilet, masterShowerScreen, masterShowerUnit);
   addBoxCollider(colliders, 'mbath-vanity', 2.4, -1.2, 0.5, 0.78);
   addBoxCollider(colliders, 'mbath-toilet', 2.44, -1.94, 0.54, 0.42);
-  addBoxCollider(colliders, 'mbath-shower-glass', 2.64, -2.38, 0.96, 0.08);
+  addBoxCollider(colliders, 'mbath-shower-glass', 2.58, -2.38, 0.84, 0.08);
 
   // 公卫（向南外延至 X ∈ [-1.56, 0.00], Z ∈ [+0.73, +3.45]，沿西墙一字排开：洗手台→马桶→隔壁淋浴区）
   const guestVanity = createVanityUnit(0.76, palette);
@@ -1360,9 +1324,9 @@ export function buildHouseScene(): HouseBuildResult {
   const gsTop = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.036, 0.04), palette.blackFrameMat);
   gsTop.position.y = 2.02;
   const gsPost = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.02, 0.04), palette.blackFrameMat);
-  gsPost.position.set(0.18, 1.01, 0);
-  const gsGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 1.98), showerGlassMat);
-  gsGlass.position.set(-0.28, 1.01, 0);
+  gsPost.position.set(0.06, 1.01, 0);
+  const gsGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.98), showerGlassMat);
+  gsGlass.position.set(-0.34, 1.01, 0);
   guestShowerScreen.add(gsTop, gsPost, gsGlass);
 
   const guestShowerUnit = createShowerAssembly(palette);
@@ -1372,33 +1336,24 @@ export function buildHouseScene(): HouseBuildResult {
   group.add(guestVanity, guestToilet, guestShowerScreen, guestShowerUnit);
   addBoxCollider(colliders, 'gbath-vanity', -1.3, 1.18, 0.5, 0.8);
   addBoxCollider(colliders, 'gbath-toilet', -1.26, 2.0, 0.54, 0.42);
-  addBoxCollider(colliders, 'gbath-shower-glass', -1.06, 2.52, 0.96, 0.08);
+  addBoxCollider(colliders, 'gbath-shower-glass', -1.12, 2.52, 0.84, 0.08);
 
   // =========================================================================
-  // 8. 三间卧室固定家具（客卧2靠主卫、客卧1靠公卫、主卧红色床品大床）
+  // 8. 三间卧室固定床具（客卧1、客卧2 与主卧的可开合衣柜统一由 propsBuilder 构建）
   // =========================================================================
   // (1) 客卧2（靠主卫北次卧，X ∈ [-0.70, +1.96], Z ∈ [-3.80, -0.78]）：
-  // 房门向右内开；床逆时针旋转 90° 后床头紧挨南侧实墙（z = -0.79）；原木衣柜贴东墙（避开右开门扇）
   const northBed = createBedroomBed(1.44, 1.86, duvetNorthTex, palette, palette.greyFabricMat);
   northBed.rotation.y = Math.PI;
   northBed.position.set(0.06, 0, -1.72);
-  const northWardrobe = createStaticWardrobe(1.74, palette, 'oak', 0.52);
-  northWardrobe.rotation.y = -Math.PI / 2;
-  northWardrobe.position.set(1.68, 0, -2.84);
-  group.add(northBed, northWardrobe);
+  group.add(northBed);
   addBoxCollider(colliders, 'north-bed', 0.06, -1.72, 1.48, 1.9);
-  addBoxCollider(colliders, 'north-wardrobe', 1.68, -2.84, 0.56, 1.78);
 
   // (2) 客卧1（靠公卫南次卧，X ∈ [+0.18, +2.94], Z ∈ [+0.73, +3.85]）：
-  // 南窗大床 + 原木色通顶衣柜（原木书桌由 propsBuilder 承载，含绘本与可拉开抽屉礼盒）
   const southBed = createBedroomBed(1.44, 1.9, duvetSouthTex, palette, palette.walnutMat);
   southBed.rotation.y = Math.PI;
   southBed.position.set(2.14, 0, 2.84);
-  const southWardrobe = createStaticWardrobe(1.58, palette, 'oak', 0.54);
-  southWardrobe.position.set(2.1, 0, 1.04);
-  group.add(southBed, southWardrobe);
+  group.add(southBed);
   addBoxCollider(colliders, 'south-bed', 2.14, 2.84, 1.48, 1.94);
-  addBoxCollider(colliders, 'south-wardrobe', 2.1, 1.04, 1.62, 0.58);
 
   // (3) 主卧（X ∈ [+3.12, +6.48], Z ∈ [-0.60, +3.06]）：
   // 东向居中全红系列床品（红床单、红被褥、双红枕头；床底已去地毯；西墙整墙衣柜由 propsBuilder 构建）

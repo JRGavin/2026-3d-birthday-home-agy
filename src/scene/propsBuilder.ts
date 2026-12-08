@@ -34,11 +34,13 @@ export interface PropsBuildResult {
     livingLight: THREE.PointLight;
     livingShadeMat: THREE.MeshStandardMaterial;
     bedsideLight: THREE.PointLight;
+    bedsideWallSpot: THREE.SpotLight;
     bedsideShadeMat: THREE.MeshStandardMaterial;
+    bedsideWallGlowMat: THREE.MeshStandardMaterial;
+    bedsideWallBeamMat: THREE.MeshBasicMaterial;
   };
   tvScreenMat: THREE.MeshStandardMaterial;
   tvTextures: { off: THREE.CanvasTexture; on: THREE.CanvasTexture };
-  backpackOnStool: THREE.Group;
   coffeeMugOnTray: THREE.Group;
   candleFlames: THREE.Mesh[];
   cakeLight: THREE.PointLight;
@@ -58,7 +60,6 @@ export interface PropsBuildResult {
     livingTv: THREE.Group;
     wardrobe: THREE.Group;
     wardrobeGift: THREE.Group;
-    backpack: THREE.Group;
     bedsideLamp: THREE.Group;
     storybook: THREE.Group;
     deskDrawer: THREE.Group;
@@ -259,6 +260,232 @@ function createGiftBoxMesh(
   return { root, lidPivot, glowMat };
 }
 
+/** 创建客厅礼盒上的 3D 蓝被窝水豚噜噜挂件（含粉红垫子、绣橘子蓝被窝、头顶小橘子与金色铃铛挂扣） */
+function createCapybaraLuluGiftMesh(): { root: THREE.Group; lidPivot: THREE.Group; glowMat: THREE.MeshBasicMaterial } {
+  const root = new THREE.Group();
+
+  // 底部精致白色红丝带展示礼盒底座（与原茶几礼盒呼应，敞开托举水豚噜噜）
+  const boxMat = new THREE.MeshLambertMaterial({ color: '#faf7f2' });
+  const ribbonMat = new THREE.MeshLambertMaterial({ color: '#c8424d' });
+  const baseGroup = new THREE.Group();
+  const baseBox = new THREE.Mesh(new RoundedBoxGeometry(0.4, 0.11, 0.36, 2, 0.016), boxMat);
+  baseBox.position.y = 0.055;
+  baseBox.castShadow = true;
+  baseBox.receiveShadow = true;
+  const ribA = new THREE.Mesh(new THREE.BoxGeometry(0.408, 0.112, 0.055), ribbonMat);
+  ribA.position.y = 0.055;
+  const ribB = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.112, 0.368), ribbonMat);
+  ribB.position.y = 0.055;
+  baseGroup.add(baseBox, ribA, ribB);
+  batchLocalPivot(baseGroup);
+  root.add(baseGroup);
+
+  // 礼盒上方的水豚噜噜毛绒挂件本体（按图四还原蓝被窝、粉内衬、橘子头饰与金色挂扣铃铛）
+  const luluGroup = new THREE.Group();
+  luluGroup.position.set(0, 0.115, 0);
+
+  const blueBlanketMat = new THREE.MeshLambertMaterial({ color: '#79b0eb' });
+  const blueRimMat = new THREE.MeshLambertMaterial({ color: '#699fde' });
+  const pinkPadMat = new THREE.MeshLambertMaterial({ color: '#f9d7df' });
+  const yellowFurMat = new THREE.MeshLambertMaterial({ color: '#f8d367' });
+  const snoutMat = new THREE.MeshLambertMaterial({ color: '#ee9b58' });
+  const darkEyeMat = new THREE.MeshLambertMaterial({ color: '#1d222c' });
+  const eyeRimMat = new THREE.MeshLambertMaterial({ color: '#dbe9fa' });
+  const mouthMat = new THREE.MeshLambertMaterial({ color: '#6b2f21' });
+  const tangerineMat = new THREE.MeshLambertMaterial({ color: '#f39c44' });
+  const leafGreenMat = new THREE.MeshLambertMaterial({ color: '#78b848' });
+  const claspGoldMat = new THREE.MeshStandardMaterial({ color: '#d9ae4c', roughness: 0.24, metalness: 0.85 });
+
+  // 蓝边粉芯毛绒小睡垫
+  const padOuter = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.024, 0.21, 3, 0.012), blueRimMat);
+  padOuter.position.set(0.01, 0.012, 0);
+  padOuter.castShadow = true;
+  const padPink = new THREE.Mesh(new RoundedBoxGeometry(0.25, 0.022, 0.17, 2, 0.01), pinkPadMat);
+  padPink.position.set(-0.005, 0.018, 0);
+  luluGroup.add(padOuter, padPink);
+
+  // 软乎乎的天蓝色半圆小被窝（包裹右侧身体）
+  const blanketDome = new THREE.Mesh(new THREE.SphereGeometry(0.102, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), blueBlanketMat);
+  blanketDome.scale.set(1.05, 1.08, 0.96);
+  blanketDome.position.set(0.055, 0.022, 0);
+  blanketDome.castShadow = true;
+  const blanketCuff = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.016, 8, 16, Math.PI), blueBlanketMat);
+  blanketCuff.rotation.y = Math.PI / 2;
+  blanketCuff.position.set(-0.018, 0.028, 0);
+  luluGroup.add(blanketDome, blanketCuff);
+
+  // 被窝表面点缀的刺绣小橘子与小绿叶
+  [
+    [0.05, 0.118, 0.048],
+    [0.105, 0.095, -0.042],
+    [0.02, 0.078, 0.082],
+    [0.125, 0.072, 0.036]
+  ].forEach(([ox, oy, oz]) => {
+    const miniOrange = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), tangerineMat);
+    miniOrange.scale.set(1, 0.85, 1);
+    miniOrange.position.set(ox, oy, oz);
+    const miniLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.005, 0.008), leafGreenMat);
+    miniLeaf.position.set(ox - 0.012, oy + 0.006, oz + 0.004);
+    miniLeaf.rotation.z = 0.4;
+    luluGroup.add(miniOrange, miniLeaf);
+  });
+
+  // 歪头钻出被窝的胖嘟嘟鹅黄色水豚脑袋
+  const headGroup = new THREE.Group();
+  headGroup.position.set(-0.056, 0.092, 0.004);
+  headGroup.rotation.z = 0.18;
+  headGroup.rotation.y = 0.22;
+
+  const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.072, 16, 12), yellowFurMat);
+  headSphere.scale.set(1.08, 0.94, 0.98);
+  headSphere.castShadow = true;
+  // 蜜桃橘色大鼻子口鼻部
+  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 10), snoutMat);
+  snout.scale.set(0.95, 0.82, 0.86);
+  snout.position.set(-0.022, -0.016, 0.045);
+  const mouthDot = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 6), mouthMat);
+  mouthDot.scale.set(0.7, 1.15, 0.5);
+  mouthDot.position.set(-0.032, -0.024, 0.088);
+
+  // 招牌半眯慵懒小眼睛（含浅蓝下眼眶边）
+  [
+    [-0.012, 0.026, 0.06],
+    [-0.056, -0.012, 0.048]
+  ].forEach(([ex, ey, ez]) => {
+    const rim = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), eyeRimMat);
+    rim.scale.set(1.1, 0.65, 0.5);
+    rim.position.set(ex, ey, ez - 0.002);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0125, 8, 6), darkEyeMat);
+    eye.scale.set(1.05, 0.58, 0.5);
+    eye.position.set(ex, ey + 0.001, ez + 0.002);
+    headGroup.add(rim, eye);
+  });
+
+  // 两只圆圆软软的小黄耳朵
+  const earTop = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), yellowFurMat);
+  earTop.scale.set(0.9, 1.1, 0.6);
+  earTop.position.set(0.022, 0.068, -0.01);
+  const earSide = earTop.clone();
+  earSide.position.set(-0.062, -0.035, -0.02);
+  earSide.rotation.z = 1.1;
+
+  // 探出被窝的小肉爪
+  const paw = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), yellowFurMat);
+  paw.scale.set(1.15, 0.82, 0.88);
+  paw.position.set(0.038, -0.052, 0.036);
+
+  // 脑袋顶部的标志性小橘子与绿叶
+  const headOrange = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), tangerineMat);
+  headOrange.scale.set(1.06, 0.92, 1.0);
+  headOrange.position.set(-0.072, 0.052, 0.005);
+  headOrange.castShadow = true;
+  const headLeaf = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), leafGreenMat);
+  headLeaf.scale.set(1.4, 0.45, 0.72);
+  headLeaf.position.set(-0.105, 0.062, 0.008);
+  headLeaf.rotation.z = 0.42;
+
+  headGroup.add(headSphere, snout, mouthDot, earTop, earSide, paw, headOrange, headLeaf);
+  luluGroup.add(headGroup);
+
+  // 侧面精致金色龙虾挂扣、金属圆环与圆滚滚金色小铃铛
+  const ringLoop = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.004, 8, 16), claspGoldMat);
+  ringLoop.position.set(-0.108, 0.175, -0.015);
+  ringLoop.scale.set(0.75, 1.25, 1);
+  const smallRing = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0035, 8, 14), claspGoldMat);
+  smallRing.position.set(-0.108, 0.215, -0.015);
+  const claspBody = new THREE.Mesh(new RoundedBoxGeometry(0.024, 0.044, 0.01, 2, 0.004), claspGoldMat);
+  claspBody.position.set(-0.108, 0.248, -0.015);
+  const bell = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), claspGoldMat);
+  bell.position.set(-0.125, 0.068, -0.015);
+  luluGroup.add(ringLoop, smallRing, claspBody, bell);
+
+  batchLocalPivot(luluGroup);
+  root.add(luluGroup);
+
+  // 轻盈后置纪念卡片作为开启微动枢轴（避免遮挡水豚噜噜本体）
+  const lidPivot = new THREE.Group();
+  lidPivot.position.set(0, 0.11, -0.175);
+  const ribbonBow = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.009, 6, 12), ribbonMat);
+  ribbonBow.position.set(0, 0.025, 0.01);
+  lidPivot.add(ribbonBow);
+  batchLocalPivot(lidPivot);
+  root.add(lidPivot);
+
+  const glowMat = new THREE.MeshBasicMaterial({ color: '#ffe29c', transparent: true, opacity: 0, depthWrite: false });
+  const glowOrb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), glowMat);
+  glowOrb.position.set(0, 0.18, 0);
+  root.add(glowOrb);
+
+  return { root, lidPivot, glowMat };
+}
+
+/** 创建主卧衣柜内的深红丝绒戒指盒与光泽金色素圈戒指（盒盖可铰链翻开展示戒指） */
+function createRingBoxMesh(): { root: THREE.Group; lidPivot: THREE.Group; glowMat: THREE.MeshBasicMaterial } {
+  const root = new THREE.Group();
+  const w = 0.24;
+  const h = 0.17;
+  const d = 0.24;
+
+  const velvetOuterMat = new THREE.MeshLambertMaterial({ color: '#6f1a29' });
+  const velvetInnerMat = new THREE.MeshLambertMaterial({ color: '#8a2335' });
+  const slotMat = new THREE.MeshLambertMaterial({ color: '#390b14' });
+  const satinLiningMat = new THREE.MeshLambertMaterial({ color: '#faf3e6' });
+  const goldTrimMat = new THREE.MeshStandardMaterial({ color: '#e5c16c', roughness: 0.24, metalness: 0.82 });
+  const pureGoldRingMat = new THREE.MeshStandardMaterial({
+    color: '#f7cb57',
+    emissive: '#6e4908',
+    emissiveIntensity: 0.22,
+    roughness: 0.14,
+    metalness: 0.92
+  });
+
+  // 下半部丝绒戒指盒底座、金色开合按扣与内衬丝绒戒托槽
+  const baseGroup = new THREE.Group();
+  const lowerBox = new THREE.Mesh(new RoundedBoxGeometry(w, h * 0.62, d, 3, 0.018), velvetOuterMat);
+  lowerBox.position.y = h * 0.31;
+  lowerBox.castShadow = true;
+  lowerBox.receiveShadow = true;
+  const goldRim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.006, 0.012, d + 0.006), goldTrimMat);
+  goldRim.position.y = h * 0.61;
+  const frontClasp = new THREE.Mesh(new RoundedBoxGeometry(0.044, 0.022, 0.016, 2, 0.005), goldTrimMat);
+  frontClasp.position.set(0, h * 0.58, d / 2 + 0.006);
+  const cushion = new THREE.Mesh(new RoundedBoxGeometry(w - 0.036, 0.024, d - 0.036, 2, 0.01), velvetInnerMat);
+  cushion.position.y = h * 0.62;
+  const ringSlot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.008, 0.016), slotMat);
+  ringSlot.position.set(0, h * 0.695, 0);
+
+  // 端立于戒托中央的亮泽金色素圈戒指（素雅饱满圆环）
+  const goldRing = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.0115, 16, 32), pureGoldRingMat);
+  goldRing.position.set(0, h * 0.72 + 0.026, 0);
+  goldRing.rotation.y = 0.28;
+  goldRing.castShadow = true;
+
+  baseGroup.add(lowerBox, goldRim, frontClasp, cushion, ringSlot, goldRing);
+  batchLocalPivot(baseGroup);
+  root.add(baseGroup);
+
+  // 带后侧铰链与米白缎面内衬的可翻开丝绒戒指盒盖
+  const lidPivot = new THREE.Group();
+  lidPivot.position.set(0, h * 0.62, -d / 2);
+  const lidOffset = new THREE.Group();
+  lidOffset.position.set(0, 0, d / 2);
+  const lidShell = new THREE.Mesh(new RoundedBoxGeometry(w + 0.008, h * 0.38, d + 0.008, 3, 0.02), velvetOuterMat);
+  lidShell.position.y = h * 0.19;
+  const lidLining = new THREE.Mesh(new THREE.BoxGeometry(w - 0.034, 0.014, d - 0.034), satinLiningMat);
+  lidLining.position.y = 0.009;
+  lidOffset.add(lidShell, lidLining);
+  lidPivot.add(lidOffset);
+  batchLocalPivot(lidPivot);
+  root.add(lidPivot);
+
+  const glowMat = new THREE.MeshBasicMaterial({ color: '#ffe18c', transparent: true, opacity: 0, depthWrite: false });
+  const glowOrb = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), glowMat);
+  glowOrb.position.set(0, h * 0.82, 0);
+  root.add(glowOrb);
+
+  return { root, lidPivot, glowMat };
+}
+
 /** 创建带枝叶与可选小花的迷你桌面小盆栽 */
 function createMiniTablePlant(scale: number, withFlower = false): THREE.Group {
   const plant = new THREE.Group();
@@ -338,7 +565,8 @@ export function buildInteractiveProps(): PropsBuildResult {
   });
 
   const potMat = new THREE.MeshLambertMaterial({ color: '#d49d7a' });
-  (['rose', 'sunflower', 'hydrangea'] as const).forEach((type, idx) => {
+  // 从西侧面向花架时，左→中→右依次对应 A 红玫瑰 / B 向日葵 / C 蓝绣球
+  (['hydrangea', 'sunflower', 'rose'] as const).forEach((type, idx) => {
     const px = (idx - 1) * 0.48;
     const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.095, 0.18, 10), potMat);
     pot.position.set(px, 1.04, 0);
@@ -452,8 +680,9 @@ export function buildInteractiveProps(): PropsBuildResult {
   staticPropsDecor.add(coffeeTable);
   addCol('coffee-table', -2.82, -2.28, 0.68, 1.28);
 
-  const livingGiftBuilt = createGiftBoxMesh(0.38, 0.24, 0.38, '#faf7f2', '#c8424d');
+  const livingGiftBuilt = createCapybaraLuluGiftMesh();
   livingGiftBuilt.root.position.set(-2.82, 0.418, -2.18);
+  livingGiftBuilt.root.rotation.y = 1.05;
   group.add(livingGiftBuilt.root);
 
   // 4. 客厅百褶落地灯（-1.26, 0, -3.52，位于沙发北侧与阳台推拉门旁）
@@ -583,49 +812,18 @@ export function buildInteractiveProps(): PropsBuildResult {
 
   wardrobe.add(leftDoorPivot, rightDoorPivot);
 
-  const wardrobeGiftBuilt = createGiftBoxMesh(0.32, 0.22, 0.32, '#f8e6dc', '#d49456');
+  const wardrobeGiftBuilt = createRingBoxMesh();
   wardrobeGiftBuilt.root.position.set(0.28, 0.14, 0.04);
   wardrobe.add(wardrobeGiftBuilt.root);
   group.add(wardrobe);
   addCol('wardrobe', 3.41, 1.81, 0.58, 2.48);
 
-  // 7. 入户玄关南墙换鞋圆凳与可背负双肩包（-5.45, 0, -0.10；客卧2已按要求清空书桌与凳子）
-  const backpackRoot = new THREE.Group();
-  backpackRoot.position.set(-5.45, 0, -0.1);
-  const stoolGroup = new THREE.Group();
-  const stoolTop = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.045, 14), oakMat);
-  stoolTop.position.y = 0.42;
-  stoolTop.castShadow = true;
-  stoolGroup.add(stoolTop);
-  [-0.12, 0.12].forEach((sx) => {
-    [-0.12, 0.12].forEach((sz) => {
-      const sLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.016, 0.41, 7), darkWoodMat);
-      sLeg.position.set(sx, 0.205, sz);
-      stoolGroup.add(sLeg);
-    });
-  });
-  batchLocalPivot(stoolGroup);
-  stoolGroup.matrixAutoUpdate = false;
-  stoolGroup.updateMatrix();
-  backpackRoot.add(stoolGroup);
-
-  const backpackOnStool = new THREE.Group();
-  backpackOnStool.position.set(0, 0.63, 0);
-  backpackOnStool.rotation.y = 0.25;
-  const bpBody = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.36, 0.16, 2, 0.05), new THREE.MeshLambertMaterial({ color: '#3b3e46' }));
-  bpBody.castShadow = true;
-  const bpPocket = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.16, 0.055, 2, 0.025), new THREE.MeshLambertMaterial({ color: '#26282e' }));
-  bpPocket.position.set(0, -0.06, 0.09);
-  backpackOnStool.add(bpBody, bpPocket);
-  batchLocalPivot(backpackOnStool);
-  backpackRoot.add(backpackOnStool);
-  group.add(backpackRoot);
-  addCol('backpack-stool', -5.45, -0.1, 0.44, 0.44);
-
-  // 8. 主卧对称双侧床头柜 + 两侧床头上方垂吊暖光吊灯（位于红色主卧大床南北两侧 z = 0.06 & z = 2.42）
+  // 7. 主卧两侧床头柜与床头灯：进门左手边（北侧 z = 0.06）改为长方形白色垂直下照壁挂灯；右手边（南侧 z = 2.42）保留暖光吊灯
   const bedsideLamp = new THREE.Group();
   bedsideLamp.position.set(6.14, 0, 1.24);
   const bedsideShadeMat = new THREE.MeshStandardMaterial({ color: '#faf2e6', emissive: '#ffcc80', emissiveIntensity: 0.55, roughness: 0.55 });
+  const wallLampBodyMat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+  const bedsideWallGlowMat = new THREE.MeshStandardMaterial({ color: '#fff8eb', emissive: '#ffd592', emissiveIntensity: 0.95, roughness: 0.35 });
 
   [-1.18, 1.18].forEach((offsetZ) => {
     const unit = new THREE.Group();
@@ -655,30 +853,57 @@ export function buildInteractiveProps(): PropsBuildResult {
     });
     unit.add(nightstand, nsTop);
 
-    // 床头柜正上方悬垂黄铜细杆暖光吊灯（吊顶灯盘 y=2.48 垂至灯罩 y=1.36）
-    const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.025, 10), brassMat);
-    canopy.position.set(0, 2.48, 0.02);
-    const dropCord = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.96, 6), brassMat);
-    dropCord.position.set(0, 1.99, 0.02);
-    const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.06, 8), brassMat);
-    socket.position.set(0, 1.49, 0.02);
-    const pendantShade = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), bedsideShadeMat);
-    pendantShade.scale.set(1, 0.92, 1);
-    pendantShade.position.set(0, 1.36, 0.02);
-    const brassRing = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.008, 6, 14), brassMat);
-    brassRing.rotation.x = Math.PI / 2;
-    brassRing.position.set(0, 1.39, 0.02);
-    unit.add(canopy, dropCord, socket, pendantShade, brassRing);
+    if (offsetZ < 0) {
+      // 进门左手边床头柜上方：白色长方形壁挂灯（紧贴东墙，底部发光面向下垂直照射）
+      const sconceBack = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.095, 0.018), wallLampBodyMat);
+      sconceBack.position.set(0, 1.44, -0.33);
+      const sconceHousing = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.115, 0.095, 2, 0.012), wallLampBodyMat);
+      sconceHousing.position.set(0, 1.44, -0.285);
+      sconceHousing.castShadow = true;
+      const sconceDiffuser = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.014, 0.068), bedsideWallGlowMat);
+      sconceDiffuser.position.set(0, 1.38, -0.282);
+      unit.add(sconceBack, sconceHousing, sconceDiffuser);
+    } else {
+      // 进门右手边床头柜上方保留悬垂黄铜细杆暖光吊灯
+      const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.025, 10), brassMat);
+      canopy.position.set(0, 2.48, 0.02);
+      const dropCord = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.96, 6), brassMat);
+      dropCord.position.set(0, 1.99, 0.02);
+      const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.06, 8), brassMat);
+      socket.position.set(0, 1.49, 0.02);
+      const pendantShade = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), bedsideShadeMat);
+      pendantShade.scale.set(1, 0.92, 1);
+      pendantShade.position.set(0, 1.36, 0.02);
+      const brassRing = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.008, 6, 14), brassMat);
+      brassRing.rotation.x = Math.PI / 2;
+      brassRing.position.set(0, 1.39, 0.02);
+      unit.add(canopy, dropCord, socket, pendantShade, brassRing);
+    }
 
     bedsideLamp.add(unit);
   });
 
-  const bedsideLight = new THREE.PointLight('#ffce89', 1.0, 7.2, 1.5);
-  bedsideLight.position.set(-0.32, 1.45, 0);
-  bedsideLamp.add(bedsideLight);
   batchLocalPivot(bedsideLamp);
-  bedsideLamp.matrixAutoUpdate = false;
-  bedsideLamp.updateMatrix();
+
+  // 合批后挂接右床头吊灯光源与左壁挂灯垂直向下聚光灯 + 柔光光束锥
+  const bedsideLight = new THREE.PointLight('#ffce89', 0.9, 6.2, 1.5);
+  bedsideLight.position.set(-0.18, 1.4, 1.18);
+
+  const bedsideWallSpot = new THREE.SpotLight('#ffd290', 1.65, 3.6, Math.PI / 4.2, 0.68, 1.4);
+  bedsideWallSpot.position.set(0.27, 1.37, -1.18);
+  bedsideWallSpot.target.position.set(0.27, 0.52, -1.18);
+
+  const bedsideWallBeamMat = new THREE.MeshBasicMaterial({
+    color: '#ffe1a8',
+    transparent: true,
+    opacity: 0.14,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+  const wallBeamCone = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.84, 18, 1, true), bedsideWallBeamMat);
+  wallBeamCone.position.set(0.27, 0.95, -1.18);
+
+  bedsideLamp.add(bedsideLight, bedsideWallSpot, bedsideWallSpot.target, wallBeamCone);
   group.add(bedsideLamp);
   addCol('nightstand-north', 6.14, 0.06, 0.5, 0.52);
   addCol('nightstand-south', 6.14, 2.42, 0.5, 0.52);
@@ -973,11 +1198,13 @@ export function buildInteractiveProps(): PropsBuildResult {
       livingLight: livingLampLight,
       livingShadeMat,
       bedsideLight,
-      bedsideShadeMat
+      bedsideWallSpot,
+      bedsideShadeMat,
+      bedsideWallGlowMat,
+      bedsideWallBeamMat
     },
     tvScreenMat,
     tvTextures: { off: tvOffTex, on: tvOnTex },
-    backpackOnStool,
     coffeeMugOnTray,
     candleFlames,
     cakeLight,
@@ -997,7 +1224,6 @@ export function buildInteractiveProps(): PropsBuildResult {
       livingTv,
       wardrobe,
       wardrobeGift: wardrobeGiftBuilt.root,
-      backpack: backpackRoot,
       bedsideLamp,
       storybook,
       deskDrawer: deskDrawerPivot,

@@ -1,34 +1,46 @@
 import * as THREE from 'three';
-import type { InteractableItem } from '../types';
+import type { ColliderBox, InteractableItem, SpaceId } from '../types';
 
-/** 交互就近检测、3D 物体点击拾取与道具动画帧更新系统 */
+/** 交互同空间校验、近距离贴靠检测、墙体遮挡拦截与 3D 物体点击拾取系统 */
 export class InteractionManager {
   private readonly items: InteractableItem[] = [];
+  private readonly wallColliders: ColliderBox[];
+  private readonly getSpaceId: (pos: THREE.Vector3) => SpaceId;
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointerNdc = new THREE.Vector2();
   private activeNearest: InteractableItem | null = null;
+
+  constructor(wallColliders: ColliderBox[], getSpaceId: (pos: THREE.Vector3) => SpaceId) {
+    this.wallColliders = wallColliders;
+    this.getSpaceId = getSpaceId;
+  }
 
   /** 注册一组可交互场景道具 */
   public registerItems(list: InteractableItem[]): void {
     this.items.push(...list);
   }
 
-  /** 根据人物当前位置计算范围内优先级最高的可交互项 */
+  /** 根据人物当前所在空间、墙体视线与贴近距离计算最佳可交互项 */
   public updateNearest(characterPos: THREE.Vector3): InteractableItem | null {
+    const characterSpace = this.getSpaceId(characterPos);
     let best: InteractableItem | null = null;
     let bestScore = Number.POSITIVE_INFINITY;
 
     for (const item of this.items) {
-      if (!item.isAvailable()) {
+      if (!item.isAvailable() || !item.allowedSpaces.includes(characterSpace)) {
         continue;
       }
-      const dist = Math.hypot(characterPos.x - item.anchor.x, characterPos.z - item.anchor.z);
-      if (dist <= item.interactRadius) {
-        const score = dist - item.priority * 0.35;
-        if (score < bestScore) {
-          bestScore = score;
-          best = item;
-        }
+      const proximity = computeProximityToItem(characterPos, item);
+      if (proximity.dist > item.interactRadius) {
+        continue;
+      }
+      if (isBlockedByWall(characterPos.x, characterPos.z, proximity.targetX, proximity.targetZ, this.wallColliders)) {
+        continue;
+      }
+      const score = proximity.dist - item.priority * 0.16;
+      if (score < bestScore) {
+        bestScore = score;
+        best = item;
       }
     }
     this.activeNearest = best;
@@ -40,14 +52,14 @@ export class InteractionManager {
     return this.activeNearest;
   }
 
-  /** 通过屏幕坐标射线检测直接点击的可交互道具（需在可交互容差内） */
+  /** 通过屏幕坐标射线检测直接点击的可交互道具（同样严格执行同空间、无墙隔断与近距校验） */
   public pickByScreenClick(
     clientX: number,
     clientY: number,
     domElement: HTMLElement,
     camera: THREE.Camera,
     characterPos: THREE.Vector3
-  ): { item: InteractableItem; withinReach: boolean } | null {
+  ): { item: InteractableItem; withinReach: boolean; sameSpace: boolean } | null {
     const rect = domElement.getBoundingClientRect();
     this.pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     this.pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
@@ -65,9 +77,86 @@ export class InteractionManager {
       return null;
     }
 
-    const dist = Math.hypot(characterPos.x - matched.anchor.x, characterPos.z - matched.anchor.z);
-    return { item: matched, withinReach: dist <= matched.interactRadius + 1.1 };
+    const characterSpace = this.getSpaceId(characterPos);
+    const sameSpace = matched.allowedSpaces.includes(characterSpace);
+    const proximity = computeProximityToItem(characterPos, matched);
+    const blocked = isBlockedByWall(characterPos.x, characterPos.z, proximity.targetX, proximity.targetZ, this.wallColliders);
+    return {
+      item: matched,
+      sameSpace,
+      withinReach: sameSpace && !blocked && proximity.dist <= matched.interactRadius + 0.18
+    };
   }
+}
+
+/** 计算人物到交互对象最近边缘点（或锚点）的 XZ 平面距离 */
+function computeProximityToItem(pos: THREE.Vector3, item: InteractableItem): { dist: number; targetX: number; targetZ: number } {
+  if (!item.bounds || item.bounds.length === 0) {
+    return {
+      dist: Math.hypot(pos.x - item.anchor.x, pos.z - item.anchor.z),
+      targetX: item.anchor.x,
+      targetZ: item.anchor.z
+    };
+  }
+  let minDist = Number.POSITIVE_INFINITY;
+  let bestX = item.anchor.x;
+  let bestZ = item.anchor.z;
+  for (const box of item.bounds) {
+    const nx = Math.max(box.minX, Math.min(pos.x, box.maxX));
+    const nz = Math.max(box.minZ, Math.min(pos.z, box.maxZ));
+    const d = Math.hypot(pos.x - nx, pos.z - nz);
+    if (d < minDist) {
+      minDist = d;
+      bestX = nx;
+      bestZ = nz;
+    }
+  }
+  return { dist: minDist, targetX: bestX, targetZ: bestZ };
+}
+
+/** 2D 线段与轴对齐墙体碰撞盒相交判定（略收容差避免贴墙物品误拦），杜绝跨墙交互 */
+function isBlockedByWall(x1: number, z1: number, x2: number, z2: number, walls: ColliderBox[]): boolean {
+  const dx = x2 - x1;
+  const dz = z2 - z1;
+  if (dx * dx + dz * dz < 1e-6) {
+    return false;
+  }
+  for (const wall of walls) {
+    const shrink = 0.02;
+    const minX = wall.minX + shrink;
+    const maxX = wall.maxX - shrink;
+    const minZ = wall.minZ + shrink;
+    const maxZ = wall.maxZ - shrink;
+    if (minX >= maxX || minZ >= maxZ) {
+      continue;
+    }
+    let tMin = 0.02;
+    let tMax = 0.98;
+    if (Math.abs(dx) < 1e-6) {
+      if (x1 < minX || x1 > maxX) continue;
+    } else {
+      let tx1 = (minX - x1) / dx;
+      let tx2 = (maxX - x1) / dx;
+      if (tx1 > tx2) [tx1, tx2] = [tx2, tx1];
+      tMin = Math.max(tMin, tx1);
+      tMax = Math.min(tMax, tx2);
+      if (tMin > tMax) continue;
+    }
+    if (Math.abs(dz) < 1e-6) {
+      if (z1 < minZ || z1 > maxZ) continue;
+    } else {
+      let tz1 = (minZ - z1) / dz;
+      let tz2 = (maxZ - z1) / dz;
+      if (tz1 > tz2) [tz1, tz2] = [tz2, tz1];
+      tMin = Math.max(tMin, tz1);
+      tMax = Math.min(tMax, tz2);
+      if (tMin > tMax) continue;
+    }
+    if (tMin <= tMax) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** 判断物体是否为目标节点本身或其子节点 */

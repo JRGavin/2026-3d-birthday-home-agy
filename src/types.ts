@@ -28,6 +28,7 @@ export interface GiftConfig {
   message: string;
   clue: string;
   roomHint: string;
+  image?: string;
 }
 
 /** 绘本跨页配置 */
@@ -76,6 +77,29 @@ export interface CameraFocusTarget {
   lookAt: THREE.Vector3;
 }
 
+/** 房屋内外部独立空间分区标识（用于同空间交互与区域名称判定） */
+export type SpaceId =
+  | 'outdoor'
+  | 'balcony'
+  | 'kitchen'
+  | 'foyer'
+  | 'living'
+  | 'dining'
+  | 'hallway'
+  | 'public-bath'
+  | 'guest-room-1'
+  | 'guest-room-2'
+  | 'master-bath'
+  | 'master-bedroom';
+
+/** 轴对齐平面范围盒（用于精确计算人物到物品边缘的贴近距离） */
+export interface InteractBounds {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
 /** 场景中可交互物体标识 */
 export type InteractableId =
   | 'flower-stand'
@@ -85,7 +109,6 @@ export type InteractableId =
   | 'living-tv'
   | 'wardrobe'
   | 'wardrobe-gift'
-  | 'backpack'
   | 'bedside-lamp'
   | 'storybook'
   | 'desk-drawer'
@@ -98,6 +121,8 @@ export interface InteractableItem {
   id: InteractableId;
   root: THREE.Object3D;
   anchor: THREE.Vector3;
+  bounds?: InteractBounds[];
+  allowedSpaces: SpaceId[];
   interactRadius: number;
   priority: number;
   isAvailable: () => boolean;
@@ -120,7 +145,6 @@ export interface AppState {
   livingLampOn: boolean;
   bedsideLampOn: boolean;
   tvOn: boolean;
-  wearingBackpack: boolean;
   heldBouquet: BouquetOption['id'] | null;
   discoveredGifts: Set<GiftConfig['id']>;
   modalOpen: boolean;

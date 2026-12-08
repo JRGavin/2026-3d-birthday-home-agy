@@ -42,9 +42,9 @@ async function loadHouseConfig(): Promise<HouseConfig> {
         { id: 'cocoa', name: '来一杯热可可', subtitle: '绵密奶泡', message: '暖乎乎的热可可递到你手里啦。' }
       ],
       gifts: [
-        { id: 'living-gift', order: 1, badge: '礼物 01', title: '客厅茶几礼盒', subtitle: '红丝带小方盒', message: '把你的小心愿悄悄记下来啦。', clue: '线索：看看家里客厅茶几下的小盒子。', roomHint: '在客厅白色茶几上' },
-        { id: 'wardrobe-gift', order: 2, badge: '礼物 02', title: '衣柜里的心意', subtitle: '双门衣柜下层', message: '愿你每天都有好心情。', clue: '线索：打开家里衣柜找一找。', roomHint: '先打开卧室衣柜门' },
-        { id: 'desk-gift', order: 3, badge: '礼物 03', title: '抽屉里的约定卡', subtitle: '书桌右侧抽屉', message: '周末随时一起出发。', clue: '线索：书桌抽屉里藏着一张手写券。', roomHint: '拉开书房书桌抽屉' }
+        { id: 'living-gift', order: 1, badge: '礼物 01', title: '蓝被窝里的水豚噜噜', subtitle: '客厅茶几礼盒挂件', message: '把这只水豚噜噜送给老婆，希望你以后每次看见它，都能想起一直爱你的我。', clue: '线索：快把这只蓝被窝水豚噜噜挂在包包或钥匙上吧。', roomHint: '在客厅原木茶几上', image: './gifts/capybara-lulu.jpg' },
+        { id: 'wardrobe-gift', order: 2, badge: '礼物 02', title: '丝绒盒里的金色素圈戒指', subtitle: '主卧衣柜丝绒戒指盒', message: '简简单单的金色素圈戒指，就像我想给你的长久偏爱。', clue: '线索：打开家里衣柜里的丝绒小戒指盒。', roomHint: '先打开主卧衣柜门' },
+        { id: 'desk-gift', order: 3, badge: '礼物 03', title: '抽屉里的约定卡', subtitle: '客卧原木书桌抽屉', message: '周末随时一起出发。', clue: '线索：书桌抽屉里藏着一张手写券。', roomHint: '拉开客卧1原木书桌抽屉' }
       ],
       storybook: [
         { page: 1, chapter: '第一页', title: '阳光落进窗台', body: '想到理想的生活，其实都有你的身影。', quote: '有你在的每天都很温柔。', image: './storybook/page1.jpg' }
@@ -86,7 +86,6 @@ async function bootstrap(): Promise<void> {
     livingLampOn: true,
     bedsideLampOn: true,
     tvOn: false,
-    wearingBackpack: false,
     heldBouquet: null,
     discoveredGifts: new Set(),
     modalOpen: false
@@ -154,8 +153,12 @@ async function bootstrap(): Promise<void> {
   scene.add(house.group, props.group, character.root, particles.group);
 
   const allColliders = [...house.colliders, ...props.colliders];
+  // 筛选全部建筑墙体、固定玻璃隔断与围栏碰撞盒，用于交互视线遮挡拦截
+  const wallColliders = house.colliders.filter(
+    (c) => c.id.startsWith('w-') || c.id.startsWith('bal-') || c.id.startsWith('kit-door') || c.id.startsWith('fence-')
+  );
   const movement = new MovementController(allColliders);
-  const interactions = new InteractionManager();
+  const interactions = new InteractionManager(wallColliders, (pos) => movement.getSpaceId(pos));
 
   const findGift = (id: GiftConfig['id']): GiftConfig => config.gifts.find((g) => g.id === id) ?? config.gifts[0];
 
@@ -195,22 +198,26 @@ async function bootstrap(): Promise<void> {
     });
   };
 
-  // 3. 注册 14 处可交互对象（精准映射到 3室2厅2卫1厨 新户型）
+  // 3. 注册 13 处可交互对象（严格同空间 + 墙体遮挡拦截 + 贴近家具边缘才可触发）
   const interactables: InteractableItem[] = [
     {
       id: 'flower-stand',
       root: props.propRoots.flowerStand,
       anchor: new THREE.Vector3(-8.15, 0, -2.02),
-      interactRadius: 1.9,
+      bounds: [{ minX: -8.47, maxX: -7.83, minZ: -2.88, maxZ: -1.16 }],
+      allowedSpaces: ['outdoor'],
+      interactRadius: 0.62,
       priority: 2,
       isAvailable: () => true,
       getPrompt: () => '挑一束花带进屋',
       onInteract: () => {
         audio.playClick();
         openModalState();
+        // 切换为花架正西侧无遮挡第一人称特写镜头，隐藏人物本体让三束花完整展示在画面上方
+        character.root.visible = false;
         cameraController.setFocus({
-          position: new THREE.Vector3(-6.2, 1.55, -0.55),
-          lookAt: new THREE.Vector3(-8.15, 0.95, -2.02)
+          position: new THREE.Vector3(-9.75, 1.48, -2.02),
+          lookAt: new THREE.Vector3(-8.15, 0.94, -2.02)
         });
         modals.openFlowerPicker(
           config.bouquets,
@@ -221,6 +228,7 @@ async function bootstrap(): Promise<void> {
             logger.info('Flower', `玩家选择了花束: ${opt.name}`);
           },
           () => {
+            character.root.visible = true;
             state.modalOpen = false;
             cameraController.setFocus(null);
           }
@@ -230,8 +238,10 @@ async function bootstrap(): Promise<void> {
     {
       id: 'sofa',
       root: props.propRoots.sofa,
-      anchor: new THREE.Vector3(-2.05, 0, -2.25),
-      interactRadius: 1.75,
+      anchor: new THREE.Vector3(-1.4, 0, -2.28),
+      bounds: [{ minX: -1.87, maxX: -0.93, minZ: -3.44, maxZ: -1.12 }],
+      allowedSpaces: ['living'],
+      interactRadius: 0.58,
       priority: 1,
       isAvailable: () => true,
       getPrompt: () => (state.isSitting && state.sitTarget === 'sofa' ? '从沙发上起身' : '坐到沙发上休息'),
@@ -252,19 +262,23 @@ async function bootstrap(): Promise<void> {
       id: 'living-gift',
       root: props.propRoots.livingGift,
       anchor: new THREE.Vector3(-2.82, 0, -2.18),
-      interactRadius: 1.9,
+      bounds: [{ minX: -3.16, maxX: -2.48, minZ: -2.62, maxZ: -1.78 }],
+      allowedSpaces: ['living'],
+      interactRadius: 0.58,
       priority: 3,
       isAvailable: () => true,
-      getPrompt: () => (state.discoveredGifts.has('living-gift') ? '再看看木茶几上的礼物盒' : '打开木茶几上的礼物盒'),
+      getPrompt: () => (state.discoveredGifts.has('living-gift') ? '再看看茶几上的水豚噜噜' : '看看茶几礼盒上的水豚噜噜'),
       onInteract: () => {
-        claimGift('living-gift', new THREE.Vector3(-2.82, 0.55, -2.18), new THREE.Vector3(-1.75, 1.4, -0.95));
+        claimGift('living-gift', new THREE.Vector3(-2.82, 0.58, -2.18), new THREE.Vector3(-2.05, 1.18, -1.52));
       }
     },
     {
       id: 'living-lamp',
       root: props.propRoots.livingLamp,
       anchor: new THREE.Vector3(-1.26, 0, -3.52),
-      interactRadius: 1.65,
+      bounds: [{ minX: -1.44, maxX: -1.08, minZ: -3.7, maxZ: -3.34 }],
+      allowedSpaces: ['living'],
+      interactRadius: 0.62,
       priority: 1,
       isAvailable: () => true,
       getPrompt: () => (state.livingLampOn ? '关掉客厅落地灯' : '点亮客厅落地灯'),
@@ -277,8 +291,10 @@ async function bootstrap(): Promise<void> {
     {
       id: 'living-tv',
       root: props.propRoots.livingTv,
-      anchor: new THREE.Vector3(-3.82, 0, -2.5),
-      interactRadius: 1.8,
+      anchor: new THREE.Vector3(-4.24, 0, -2.5),
+      bounds: [{ minX: -4.51, maxX: -4.07, minZ: -3.22, maxZ: -1.78 }],
+      allowedSpaces: ['living'],
+      interactRadius: 0.62,
       priority: 1,
       isAvailable: () => true,
       getPrompt: () => (state.tvOn ? '关闭电视画面' : '打开客厅电视'),
@@ -296,75 +312,70 @@ async function bootstrap(): Promise<void> {
     {
       id: 'wardrobe',
       root: props.propRoots.wardrobe,
-      anchor: new THREE.Vector3(4.05, 0, 1.82),
-      interactRadius: 1.85,
+      anchor: new THREE.Vector3(3.41, 0, 1.81),
+      bounds: [{ minX: 3.12, maxX: 3.7, minZ: 1.05, maxZ: 2.55 }],
+      allowedSpaces: ['master-bedroom'],
+      interactRadius: 0.62,
       priority: 2,
-      isAvailable: () => character.root.position.x > 3.05,
+      isAvailable: () => true,
       getPrompt: () => {
         if (state.wardrobeOpen && !state.discoveredGifts.has('wardrobe-gift')) {
-          return '拆开衣柜里藏着的礼盒';
+          return '打开衣柜里的丝绒戒指盒';
         }
         return state.wardrobeOpen ? '关上主卧衣柜门' : '打开主卧衣柜门';
       },
       onInteract: () => {
         if (state.wardrobeOpen && !state.discoveredGifts.has('wardrobe-gift')) {
-          claimGift('wardrobe-gift', new THREE.Vector3(3.47, 0.28, 1.5), new THREE.Vector3(4.95, 1.25, 0.55));
+          claimGift('wardrobe-gift', new THREE.Vector3(3.45, 0.25, 1.53), new THREE.Vector3(4.38, 0.82, 1.16));
           return;
         }
         state.wardrobeOpen = !state.wardrobeOpen;
         audio.playDoor(state.wardrobeOpen);
         if (state.wardrobeOpen && !state.discoveredGifts.has('wardrobe-gift')) {
-          hud.showToast('主卧衣柜打开了！右下角似乎藏着一只暖橘色礼盒。');
+          hud.showToast('主卧衣柜打开了！下层右侧藏着一只深红丝绒戒指盒。');
         }
       }
     },
     {
       id: 'wardrobe-gift',
       root: props.propRoots.wardrobeGift,
-      anchor: new THREE.Vector3(4.05, 0, 1.58),
-      interactRadius: 1.9,
+      anchor: new THREE.Vector3(3.45, 0, 1.53),
+      bounds: [{ minX: 3.12, maxX: 3.7, minZ: 1.15, maxZ: 2.25 }],
+      allowedSpaces: ['master-bedroom'],
+      interactRadius: 0.62,
       priority: 3,
-      isAvailable: () => state.wardrobeOpen && character.root.position.x > 3.05,
-      getPrompt: () => (state.discoveredGifts.has('wardrobe-gift') ? '再看看衣柜里的礼物' : '拆开衣柜里的礼物'),
+      isAvailable: () => state.wardrobeOpen,
+      getPrompt: () => (state.discoveredGifts.has('wardrobe-gift') ? '再看看衣柜里的金戒指盒' : '打开衣柜里的丝绒戒指盒'),
       onInteract: () => {
-        claimGift('wardrobe-gift', new THREE.Vector3(3.47, 0.28, 1.5), new THREE.Vector3(4.95, 1.25, 0.55));
-      }
-    },
-    {
-      id: 'backpack',
-      root: props.propRoots.backpack,
-      anchor: new THREE.Vector3(-5.45, 0, -0.35),
-      interactRadius: 1.6,
-      priority: 1,
-      isAvailable: () => true,
-      getPrompt: () => (state.wearingBackpack ? '把双肩包放回玄关小凳' : '背上小双肩包'),
-      onInteract: () => {
-        state.wearingBackpack = !state.wearingBackpack;
-        audio.playClick();
-        character.setBackpack(state.wearingBackpack);
-        props.backpackOnStool.visible = !state.wearingBackpack;
-        hud.showToast(state.wearingBackpack ? '背上小书包，准备把整屋的惊喜都装走！' : '把双肩包放回原处啦。');
+        claimGift('wardrobe-gift', new THREE.Vector3(3.45, 0.25, 1.53), new THREE.Vector3(4.38, 0.82, 1.16));
       }
     },
     {
       id: 'bedside-lamp',
       root: props.propRoots.bedsideLamp,
-      anchor: new THREE.Vector3(5.2, 0, 0.2),
-      interactRadius: 2.2,
+      anchor: new THREE.Vector3(6.14, 0, 0.06),
+      bounds: [
+        { minX: 5.89, maxX: 6.39, minZ: -0.2, maxZ: 0.32 },
+        { minX: 5.89, maxX: 6.39, minZ: 2.16, maxZ: 2.68 }
+      ],
+      allowedSpaces: ['master-bedroom'],
+      interactRadius: 0.68,
       priority: 1,
       isAvailable: () => true,
-      getPrompt: () => (state.bedsideLampOn ? '关掉主卧床头双吊灯' : '点亮主卧床头双吊灯'),
+      getPrompt: () => (state.bedsideLampOn ? '关掉主卧床头壁灯与吊灯' : '点亮主卧床头壁灯与吊灯'),
       onInteract: () => {
         state.bedsideLampOn = !state.bedsideLampOn;
         audio.playClick();
-        hud.showToast(state.bedsideLampOn ? '主卧两侧床头吊灯泛起柔和暖光。' : '关掉了主卧床头吊灯。');
+        hud.showToast(state.bedsideLampOn ? '主卧壁挂灯与床头吊灯泛起柔和暖光。' : '关掉了主卧床头灯。');
       }
     },
     {
       id: 'storybook',
       root: props.propRoots.storybook,
-      anchor: new THREE.Vector3(0.92, 0, 2.95),
-      interactRadius: 1.75,
+      anchor: new THREE.Vector3(0.92, 0, 3.52),
+      bounds: [{ minX: 0.72, maxX: 1.34, minZ: 2.92, maxZ: 3.83 }],
+      allowedSpaces: ['guest-room-1'],
+      interactRadius: 0.62,
       priority: 3,
       isAvailable: () => true,
       getPrompt: () => '翻开原木书桌上的手绘绘本',
@@ -388,8 +399,10 @@ async function bootstrap(): Promise<void> {
     {
       id: 'desk-drawer',
       root: props.propRoots.deskDrawer,
-      anchor: new THREE.Vector3(0.56, 0, 2.85),
-      interactRadius: 1.75,
+      anchor: new THREE.Vector3(0.42, 0, 3.28),
+      bounds: [{ minX: 0.18, maxX: 0.72, minZ: 3.12, maxZ: 3.83 }],
+      allowedSpaces: ['guest-room-1'],
+      interactRadius: 0.62,
       priority: 2,
       isAvailable: () => true,
       getPrompt: () => {
@@ -413,8 +426,10 @@ async function bootstrap(): Promise<void> {
     {
       id: 'desk-gift',
       root: props.propRoots.deskGift,
-      anchor: new THREE.Vector3(0.56, 0, 2.85),
-      interactRadius: 1.8,
+      anchor: new THREE.Vector3(0.42, 0, 3.1),
+      bounds: [{ minX: 0.18, maxX: 0.72, minZ: 2.95, maxZ: 3.83 }],
+      allowedSpaces: ['guest-room-1'],
+      interactRadius: 0.62,
       priority: 3,
       isAvailable: () => state.drawerOpen,
       getPrompt: () => (state.discoveredGifts.has('desk-gift') ? '再看看抽屉里的信物' : '拆开抽屉里的信物'),
@@ -425,8 +440,10 @@ async function bootstrap(): Promise<void> {
     {
       id: 'coffee-machine',
       root: props.propRoots.coffeeMachine,
-      anchor: new THREE.Vector3(-5.8, 0, -1.78),
-      interactRadius: 1.75,
+      anchor: new THREE.Vector3(-6.44, 0, -1.78),
+      bounds: [{ minX: -6.79, maxX: -6.11, minZ: -2.02, maxZ: -1.52 }],
+      allowedSpaces: ['kitchen'],
+      interactRadius: 0.62,
       priority: 2,
       isAvailable: () => true,
       getPrompt: () => '用咖啡机做一杯热饮',
@@ -455,8 +472,10 @@ async function bootstrap(): Promise<void> {
     {
       id: 'birthday-cake',
       root: props.propRoots.birthdayCake,
-      anchor: new THREE.Vector3(-2.9, 0, 1.05),
-      interactRadius: 2.0,
+      anchor: new THREE.Vector3(-2.9, 0, 1.68),
+      bounds: [{ minX: -3.52, maxX: -2.28, minZ: 0.89, maxZ: 2.47 }],
+      allowedSpaces: ['dining', 'living'],
+      interactRadius: 0.62,
       priority: 3,
       isAvailable: () => true,
       getPrompt: () => '在生日蛋糕前坐下许愿',
@@ -589,8 +608,10 @@ async function bootstrap(): Promise<void> {
     }
     if (picked.withinReach) {
       picked.item.onInteract();
+    } else if (!picked.sameSpace) {
+      hud.showToast('先走进这个房间，再贴近物品互动哦。', 2200);
     } else {
-      hud.showToast(`再走近一点，就能和「${picked.item.getPrompt()}」互动啦。`, 2200);
+      hud.showToast(`要再走近贴着物品一点，才能「${picked.item.getPrompt()}」哦。`, 2200);
     }
   });
 
@@ -649,15 +670,17 @@ async function bootstrap(): Promise<void> {
     props.wardrobeDoors.rightPivot.rotation.y = THREE.MathUtils.lerp(props.wardrobeDoors.rightPivot.rotation.y, state.wardrobeOpen ? 1.78 : 0, smooth);
     props.deskDrawerPivot.position.z = THREE.MathUtils.lerp(props.deskDrawerPivot.position.z, state.drawerOpen ? 2.98 : 3.28, smooth);
 
-    const updateGiftAnim = (lid: THREE.Group, glowMat: THREE.MeshBasicMaterial, opened: boolean): void => {
-      lid.rotation.x = THREE.MathUtils.lerp(lid.rotation.x, opened ? -1.35 : 0, smooth);
-      glowMat.opacity = THREE.MathUtils.lerp(glowMat.opacity, opened ? 0.42 : 0, smooth);
+    const updateGiftAnim = (lid: THREE.Group, glowMat: THREE.MeshBasicMaterial, opened: boolean, openAngle = -1.35): void => {
+      lid.rotation.x = THREE.MathUtils.lerp(lid.rotation.x, opened ? openAngle : 0, smooth);
+      glowMat.opacity = THREE.MathUtils.lerp(glowMat.opacity, opened ? 0.36 : 0, smooth);
     };
-    updateGiftAnim(props.giftLids.living, props.giftGlowMats.living, state.discoveredGifts.has('living-gift'));
-    updateGiftAnim(props.giftLids.wardrobe, props.giftGlowMats.wardrobe, state.discoveredGifts.has('wardrobe-gift'));
-    updateGiftAnim(props.giftLids.desk, props.giftGlowMats.desk, state.discoveredGifts.has('desk-gift'));
+    updateGiftAnim(props.giftLids.living, props.giftGlowMats.living, state.discoveredGifts.has('living-gift'), -0.45);
+    const ringLidTarget = state.discoveredGifts.has('wardrobe-gift') ? -1.6 : state.wardrobeOpen ? -0.35 : 0;
+    props.giftLids.wardrobe.rotation.x = THREE.MathUtils.lerp(props.giftLids.wardrobe.rotation.x, ringLidTarget, smooth);
+    props.giftGlowMats.wardrobe.opacity = THREE.MathUtils.lerp(props.giftGlowMats.wardrobe.opacity, state.discoveredGifts.has('wardrobe-gift') ? 0.36 : 0, smooth);
+    updateGiftAnim(props.giftLids.desk, props.giftGlowMats.desk, state.discoveredGifts.has('desk-gift'), -1.35);
 
-    // 昼夜与烛光氛围平滑过渡（仅在渐变区间或模式切换时更新，减少每帧无谓矩阵/颜色写入）
+    // 昼夜与烛光氛围平滑过渡（夜晚为全屋各区域默认点亮暖光主照明，不再暗沉）
     const targetDay = state.isDaylight && !state.candlelightMode ? 1 : 0;
     if (Math.abs(dayBlend - targetDay) > 0.001 || prevCandlelightMode !== state.candlelightMode) {
       prevCandlelightMode = state.candlelightMode;
@@ -669,20 +692,30 @@ async function bootstrap(): Promise<void> {
       currentBg.copy(dayBg).lerp(nightBg, 1 - dayBlend);
       sceneFog.color.copy(currentBg);
       house.nightSkyMat.opacity = 1 - dayBlend;
-      const candleEnvRatio = state.candlelightMode ? 0.3 : 1;
-      sunLight.intensity = THREE.MathUtils.lerp(0.24, 1.78, dayBlend) * candleEnvRatio;
-      hemiLight.intensity = THREE.MathUtils.lerp(0.42, 1.38, dayBlend) * (state.candlelightMode ? 0.38 : 1);
-      house.wallMat.emissiveIntensity = THREE.MathUtils.lerp(0.02, 0.42, dayBlend) * (state.candlelightMode ? 0.25 : 1);
-      house.wallCapMat.emissiveIntensity = THREE.MathUtils.lerp(0.015, 0.46, dayBlend) * (state.candlelightMode ? 0.25 : 1);
-      scene.environmentIntensity = THREE.MathUtils.lerp(0.22, 0.46, dayBlend) * (state.candlelightMode ? 0.4 : 1);
-      house.porchBulbMat.emissiveIntensity = THREE.MathUtils.lerp(1.4, 0.7, dayBlend) * (state.candlelightMode ? 0.3 : 1);
+      const candleEnvRatio = state.candlelightMode ? 0.28 : 1;
+      const nightFactor = 1 - dayBlend;
+      sunLight.intensity = THREE.MathUtils.lerp(0.28, 1.78, dayBlend) * candleEnvRatio;
+      hemiLight.intensity = THREE.MathUtils.lerp(0.62, 1.38, dayBlend) * (state.candlelightMode ? 0.32 : 1);
+      house.wallMat.emissiveIntensity = THREE.MathUtils.lerp(0.11, 0.42, dayBlend) * (state.candlelightMode ? 0.2 : 1);
+      house.wallCapMat.emissiveIntensity = THREE.MathUtils.lerp(0.09, 0.46, dayBlend) * (state.candlelightMode ? 0.2 : 1);
+      scene.environmentIntensity = THREE.MathUtils.lerp(0.26, 0.46, dayBlend) * (state.candlelightMode ? 0.35 : 1);
+      house.porchBulbMat.emissiveIntensity = THREE.MathUtils.lerp(1.45, 0.7, dayBlend) * (state.candlelightMode ? 0.3 : 1);
+
+      const zoneCandleRatio = state.candlelightMode ? 0.14 : 1;
+      for (const zoneLight of house.nightRoomLights) {
+        zoneLight.light.intensity = nightFactor * zoneLight.baseIntensity * zoneCandleRatio;
+      }
     }
 
     const nightBoost = 1.45 - dayBlend * 0.55;
-    props.lamps.livingLight.intensity = state.livingLampOn ? 1.05 * nightBoost * (state.candlelightMode ? 0.25 : 1) : 0;
+    const lampCandleRatio = state.candlelightMode ? 0.25 : 1;
+    props.lamps.livingLight.intensity = state.livingLampOn ? 1.05 * nightBoost * lampCandleRatio : 0;
     props.lamps.livingShadeMat.emissiveIntensity = state.livingLampOn ? 0.55 : 0;
-    props.lamps.bedsideLight.intensity = state.bedsideLampOn ? 0.95 * nightBoost * (state.candlelightMode ? 0.25 : 1) : 0;
+    props.lamps.bedsideLight.intensity = state.bedsideLampOn ? 0.9 * nightBoost * lampCandleRatio : 0;
     props.lamps.bedsideShadeMat.emissiveIntensity = state.bedsideLampOn ? 0.55 : 0;
+    props.lamps.bedsideWallSpot.intensity = state.bedsideLampOn ? 1.75 * nightBoost * lampCandleRatio : 0;
+    props.lamps.bedsideWallGlowMat.emissiveIntensity = state.bedsideLampOn ? 1.0 : 0;
+    props.lamps.bedsideWallBeamMat.opacity = state.bedsideLampOn ? THREE.MathUtils.lerp(0.22, 0.08, dayBlend) * lampCandleRatio : 0;
 
     // 蛋糕 5 支烛焰闪烁动画
     props.candleFlames.forEach((flame, idx) => {

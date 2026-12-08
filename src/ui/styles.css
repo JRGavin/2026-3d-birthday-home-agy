@@ -438,6 +438,26 @@ body,
   margin-bottom: 16px;
 }
 
+.gift-photo-wrap {
+  width: 100%;
+  max-height: 220px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fbf7f0;
+  border: 1px solid rgba(180, 150, 120, 0.18);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gift-photo-wrap img {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  display: block;
+}
+
 .gift-message {
   font-size: 14.5px;
   line-height: 1.8;

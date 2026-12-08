@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ColliderBox } from '../types';
+import type { ColliderBox, SpaceId } from '../types';
 
 /** 角色键盘与触控摇杆移动控制器，采用圆-AABB 迭代推出碰撞以彻底避免卡死 */
 export class MovementController {
@@ -79,6 +79,15 @@ export class MovementController {
         break;
       }
     }
+
+    // 限制人物在草坪与外围绿树可视范围内活动，避免走出天空穹顶边界
+    const maxGardenRadius = 29;
+    const distFromCenter = Math.hypot(pos.x, pos.z);
+    if (distFromCenter > maxGardenRadius) {
+      const scale = maxGardenRadius / distFromCenter;
+      pos.x *= scale;
+      pos.z *= scale;
+    }
   }
 
   /** 根据当前相机朝向更新人物世界坐标与平滑朝向，返回实际移动速度 */
@@ -122,39 +131,74 @@ export class MovementController {
     return dt > 0.0001 ? Math.min(this.speed, movedDist / dt) : this.speed;
   }
 
-  /** 根据角色当前所在坐标返回 3室2厅2卫1厨 所在分区中文名 */
+  /** 根据角色坐标精确归属独立房间/户外空间（严格对应建筑墙体边界） */
+  public getSpaceId(pos: THREE.Vector3): SpaceId {
+    const { x, z } = pos;
+    if (x >= -6.89 && x <= -0.79 && z >= -5.49 && z < -3.89) {
+      return 'balcony';
+    }
+    if (x >= -6.89 && x < -4.59 && z >= -3.89 && z < -1.19) {
+      return 'kitchen';
+    }
+    if (x >= -6.89 && x < -4.59 && z >= -1.19 && z <= 0.21) {
+      return 'foyer';
+    }
+    if (x >= -4.59 && x < -0.79 && z >= -3.89 && z < 0.64) {
+      return 'living';
+    }
+    if (x >= -4.59 && x < -1.65 && z >= 0.64 && z <= 2.79) {
+      return 'dining';
+    }
+    if (x >= -1.65 && x < 0.09 && z >= 0.64 && z <= 3.54) {
+      return 'public-bath';
+    }
+    if (x >= -0.79 && x < 2.05 && z >= -0.69 && z < 0.64) {
+      return 'hallway';
+    }
+    if (x >= 0.09 && x < 3.03 && z >= 0.64 && z <= 3.94) {
+      return 'guest-room-1';
+    }
+    if (x >= -0.79 && x < 2.05 && z >= -3.89 && z < -0.69) {
+      return 'guest-room-2';
+    }
+    if (x >= 2.05 && x <= 3.79 && z >= -3.19 && z < -0.69) {
+      return 'master-bath';
+    }
+    if ((x >= 2.05 && x < 3.03 && z >= -0.69 && z < 0.64) || (x >= 3.03 && x <= 6.57 && z >= -0.69 && z <= 3.15)) {
+      return 'master-bedroom';
+    }
+    return 'outdoor';
+  }
+
+  /** 根据角色当前所在坐标返回 3室2厅2卫1厨 与庭院所在分区中文名 */
   public getCurrentZoneName(pos: THREE.Vector3): string {
-    if (pos.x < -6.89) {
-      return '入户花架';
+    const space = this.getSpaceId(pos);
+    switch (space) {
+      case 'outdoor':
+        return pos.x >= -10.05 && pos.x < -6.89 && pos.z >= -3.6 && pos.z <= 1.6 ? '入户花架' : '院落花园';
+      case 'balcony':
+        return '阳光阳台';
+      case 'kitchen':
+        return '暖心厨房';
+      case 'foyer':
+        return '入户玄关';
+      case 'living':
+        return '明亮客厅';
+      case 'dining':
+        return '温馨餐厅';
+      case 'public-bath':
+        return '公共卫生间';
+      case 'guest-room-1':
+        return '客卧 1';
+      case 'guest-room-2':
+        return '客卧 2';
+      case 'master-bath':
+        return '主卧卫生间';
+      case 'master-bedroom':
+        return '温馨主卧';
+      case 'hallway':
+        return '室内过道';
     }
-    if (pos.z < -3.89) {
-      return '阳光阳台';
-    }
-    if (pos.x < -4.59 && pos.z < -1.19) {
-      return '暖心厨房';
-    }
-    if (pos.x < -1.65 && pos.z >= 0.64) {
-      return '温馨餐厅';
-    }
-    if (pos.x >= -1.65 && pos.x < 0.09 && pos.z >= 0.64) {
-      return '公共卫生间';
-    }
-    if (pos.x < -0.79) {
-      return '明亮客厅';
-    }
-    if (pos.x >= 0.09 && pos.x < 3.03 && pos.z >= 0.64) {
-      return '客卧 1';
-    }
-    if (pos.x >= -0.79 && pos.x < 2.05 && pos.z < -0.69) {
-      return '客卧 2';
-    }
-    if (pos.x >= 2.05 && pos.x < 3.79 && pos.z < -0.69) {
-      return '主卧卫生间';
-    }
-    if (pos.x >= 2.05) {
-      return '温馨主卧';
-    }
-    return '室内过道';
   }
 
   /** 释放键盘事件监听 */

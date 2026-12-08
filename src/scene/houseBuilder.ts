@@ -15,7 +15,13 @@ import {
   createWhiteMarbleTileTexture
 } from './textures';
 
-/** 小屋建筑生成结果，包含合批后的静态场景节点、碰撞盒、墙体材质、门灯自发光与夜晚星空渐变材质 */
+/** 夜晚模式各独立区域默认照明光源配置 */
+export interface NightZoneLight {
+  light: THREE.PointLight;
+  baseIntensity: number;
+}
+
+/** 小屋建筑生成结果，包含合批后的静态场景节点、碰撞盒、墙体材质、门灯自发光、夜晚各区照明与星空材质 */
 export interface HouseBuildResult {
   group: THREE.Group;
   colliders: ColliderBox[];
@@ -23,6 +29,7 @@ export interface HouseBuildResult {
   wallCapMat: THREE.MeshLambertMaterial;
   porchBulbMat: THREE.MeshStandardMaterial;
   nightSkyMat: THREE.MeshBasicMaterial;
+  nightRoomLights: NightZoneLight[];
 }
 
 /** 共享静态材质表：哑光墙体与自然远景采用轻量 Lambert 材质，兼顾奶白明快画质与 60FPS 流畅度 */
@@ -606,7 +613,6 @@ export function buildHouseScene(): HouseBuildResult {
   buildFence('fence-porch-south', -10.0, 1.55, -6.98, 1.55);
   buildFence('fence-porch-west-top', -10.0, -3.55, -10.0, -1.35);
   buildFence('fence-porch-west-bot', -10.0, 0.35, -10.0, 1.55);
-  addBoxCollider(colliders, 'garden-gate-boundary', -10.1, -0.5, 0.25, 1.9);
 
   // 门外长椅与盆栽
   const porchBench = new THREE.Group();
@@ -659,10 +665,11 @@ export function buildHouseScene(): HouseBuildResult {
     [21.8, -8.5, 1.26],
     [19.5, 13.8, 1.22]
   ];
-  treeSpecs.forEach(([tx, tz, sc]) => {
+  treeSpecs.forEach(([tx, tz, sc], idx) => {
     const tree = createOutsideTree(sc, palette);
     tree.position.set(tx, -0.075, tz);
     group.add(tree);
+    addBoxCollider(colliders, `garden-tree-${idx}`, tx, tz, 0.44 * sc, 0.44 * sc);
   });
 
   // 16 簇分布于小路两侧与建筑外围草坪的粉桃/奶白小花灌木丛
@@ -709,7 +716,8 @@ export function buildHouseScene(): HouseBuildResult {
       const uv = geom.attributes.uv;
       for (let i = 0; i < pos.count; i += 1) {
         if (norm.getY(i) > 0.5) {
-          uv.setXY(i, (cx + pos.getX(i)) / worldTileSize, (cz + pos.getZ(i)) / worldTileSize);
+          // 木纹砖长边沿 Z 轴通铺，与西侧入户大门门框保持平行（相对原方向旋转 90°）
+          uv.setXY(i, (cz + pos.getZ(i)) / worldTileSize, (cx + pos.getX(i)) / worldTileSize);
         }
       }
       uv.needsUpdate = true;
@@ -1131,9 +1139,7 @@ export function buildHouseScene(): HouseBuildResult {
   const knifeHandle = new THREE.Mesh(new RoundedBoxGeometry(0.08, 0.014, 0.022, 2, 0.004), palette.darkWoodMat);
   knifeHandle.position.set(-5.49, 0.93, -3.46);
   knifeHandle.rotation.y = 0.28;
-  const counterHerb = createOrganicPlant(0.48, palette, false, false);
-  counterHerb.position.set(-4.88, 0.902, -3.56);
-  kitchenGroup.add(kitNorthBase, kitNorthTop, cutBoard, knifeBlade, knifeHandle, counterHerb);
+  kitchenGroup.add(kitNorthBase, kitNorthTop, cutBoard, knifeBlade, knifeHandle);
 
   // 东侧冰箱隔壁洗菜水槽台面（x ∈ [-5.31, -4.69], z ∈ [-3.12, -1.93]，拿完菜转身即洗）
   const kitEastBase = new THREE.Mesh(new RoundedBoxGeometry(0.58, 0.78, 1.19, 2, 0.015), palette.whiteMat);
@@ -1426,12 +1432,37 @@ export function buildHouseScene(): HouseBuildResult {
 
   batchedGroup.add(daySkyDome, nightSkyDome);
 
+  // =========================================================================
+  // 10. 夜晚模式全屋各分区默认暖光照明（覆盖 3室2厅2卫1厨、阳台、玄关过道与门口露台）
+  // =========================================================================
+  const nightZoneSpecs: Array<{ x: number; y: number; z: number; color: string; intensity: number; distance: number }> = [
+    { x: -2.72, y: 2.38, z: -2.15, color: '#ffecd1', intensity: 1.6, distance: 7.4 }, // 客厅
+    { x: -3.05, y: 2.38, z: 1.68, color: '#ffe7c4', intensity: 1.5, distance: 6.4 }, // 餐厅
+    { x: -5.65, y: 2.36, z: -0.49, color: '#ffe8c6', intensity: 1.3, distance: 5.8 }, // 入户玄关
+    { x: 0.62, y: 2.36, z: -0.02, color: '#ffe8c6', intensity: 1.35, distance: 6.0 }, // 室内过道
+    { x: -5.72, y: 2.38, z: -2.52, color: '#fff3de', intensity: 1.5, distance: 5.8 }, // 暖心厨房
+    { x: -0.78, y: 2.38, z: 2.1, color: '#fff6e8', intensity: 1.45, distance: 5.4 }, // 公共卫生间
+    { x: 1.56, y: 2.38, z: 2.32, color: '#ffe9ca', intensity: 1.5, distance: 6.4 }, // 客卧 1
+    { x: 0.64, y: 2.38, z: -2.28, color: '#ffe9ca', intensity: 1.5, distance: 6.4 }, // 客卧 2
+    { x: 2.92, y: 2.38, z: -1.94, color: '#fff6e8', intensity: 1.45, distance: 5.4 }, // 主卧卫生间
+    { x: 4.82, y: 2.38, z: 1.24, color: '#ffe8c6', intensity: 1.55, distance: 6.8 }, // 温馨主卧
+    { x: -3.84, y: 2.36, z: -4.68, color: '#ffe7c2', intensity: 1.3, distance: 6.8 }, // 阳光阳台
+    { x: -8.05, y: 2.1, z: -1.05, color: '#ffdfa8', intensity: 1.5, distance: 7.4 } // 门口花架露台
+  ];
+  const nightRoomLights: NightZoneLight[] = nightZoneSpecs.map((spec) => {
+    const light = new THREE.PointLight(spec.color, 0, spec.distance, 1.5);
+    light.position.set(spec.x, spec.y, spec.z);
+    batchedGroup.add(light);
+    return { light, baseIntensity: spec.intensity };
+  });
+
   return {
     group: batchedGroup,
     colliders,
     wallMat,
     wallCapMat,
     porchBulbMat,
-    nightSkyMat
+    nightSkyMat,
+    nightRoomLights
   };
 }

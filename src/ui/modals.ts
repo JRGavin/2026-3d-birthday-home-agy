@@ -218,12 +218,16 @@ export class ModalManager {
   /** 打开礼物惊喜揭晓弹窗 */
   public openGiftReveal(gift: GiftConfig, foundCount: number, onClose: () => void): void {
     this.prepareModal(onClose);
+    const giftImageHtml = gift.image
+      ? `<div class="gift-photo-wrap"><img src="${escapeHtml(gift.image)}" alt="${escapeHtml(gift.title)}" /></div>`
+      : '';
     this.root.innerHTML = `
       <div class="modal-backdrop" id="modal-backdrop">
         <div class="gift-reveal-card">
           <div class="gift-pill">${escapeHtml(gift.badge)} · 已解锁 ${foundCount} / 3</div>
           <h2>${escapeHtml(gift.title)}</h2>
           <div class="gift-subtitle">${escapeHtml(gift.subtitle)}</div>
+          ${giftImageHtml}
           <p class="gift-message">${escapeHtml(gift.message)}</p>
           <div class="gift-clue-box">${escapeHtml(gift.clue)}</div>
           <div style="display:flex;justify-content:flex-end;">

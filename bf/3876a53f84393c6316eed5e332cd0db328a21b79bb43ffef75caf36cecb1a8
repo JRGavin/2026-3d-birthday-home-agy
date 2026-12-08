@@ -1,0 +1,35 @@
+public/config/house-config.json
+  s_aac5d21b965467::t_3151147b934bd6 51-56,62-66
+src/main.ts
+  s_aac5d21b965467::t_f0222204692c35 45-47,156-159,161,201,207-209,216-217,219-220,231,241-244,265-267,270,272,279-281,294-297,315-318,320,323,329,335,342-345,347-348,350,356-362,365,369,375-378,402-405,429-432,443-446,475-478,611-612,614,673-675,677-681,683,695-707,711-712,714,716-718
+src/scene/houseBuilder.ts
+  s_aac5d21b965467::t_d4db96560e4ebd 18-24,32,668,672,719-720,1142,1435-1458,1465-1466
+src/scene/propsBuilder.ts
+  s_aac5d21b965467::t_8c15fde47f26e1 37,39-40,263-488,568-569,683,685,815,821,825-826,856-881,887-906,1201-1204
+src/systems/interactions.ts
+  s_aac5d21b965467::t_d6eca4951c29c9 2,4,7-8,13-17,23,25,30-37,40-43,55,62,80-112,114-159
+src/systems/movement.ts
+  s_aac5d21b965467::t_055dabe7fdc9c3 2,82-90,134-141,143-144,146-147,149-150,152-153,155-156,158-159,161-162,164-165,167-200
+src/types.ts
+  s_aac5d21b965467::t_9a6f16ea6cab7f 31,80-102,124-125
+src/ui/modals.ts
+  s_aac5d21b965467::t_e0f683d9e9b6fa 221-223,230
+src/ui/styles.css
+  s_aac5d21b965467::t_7a610862ca15c7 441-460
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bf3876a53f84393c6316eed5e332cd0db328a21b79bb43ffef75caf36cecb1a8",
+  "prompts": {},
+  "sessions": {
+    "s_aac5d21b965467": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b1f-847a-72b1-a7ec-4f0462934c5c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "黄家荣 <huangjiarong@rainbowcn.com>"
+    }
+  }
+}

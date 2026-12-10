@@ -1,0 +1,23 @@
+src/main.ts
+  s_aac5d21b965467::t_0e880c8ba41704 895,911-916
+src/ui/hud.ts
+  s_aac5d21b965467::t_fbefa58ae518e2 3-20,70,78,83-86,91-94,98-102,141,143-144,147-151
+src/ui/styles.css
+  s_aac5d21b965467::t_e7ac9b3649f31c 84,89-117,129,131,144,146,148,152-154,158,673-679,682-704
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3a8587583f2a0223bcd303f99522025b8b851725c19a6ef412d6f68e0920a6ef",
+  "prompts": {},
+  "sessions": {
+    "s_aac5d21b965467": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b1f-847a-72b1-a7ec-4f0462934c5c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "黄家荣 <huangjiarong@rainbowcn.com>"
+    }
+  }
+}

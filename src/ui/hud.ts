@@ -1,5 +1,23 @@
 import type { AppState } from '../types';
 
+/** 顶栏全局控制按钮精简矢量图标（随开关状态即时切换） */
+const HUD_ICONS = {
+  followCam:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/><path d="M3 7V4h3M21 7V4h-3"/></svg>',
+  overviewCam:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V4h5M21 9V4h-5M3 15v5h5M21 15v5h-5"/><rect x="8" y="8" width="8" height="8" rx="1.5"/></svg>',
+  sun:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>',
+  moon:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.2 14.4A8.2 8.2 0 1 1 9.6 3.8a6.6 6.6 0 0 0 10.6 10.6z"/></svg>',
+  soundOn:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2.5 9 2.5 15 6 15 11 19 11 5"/><path d="M15.2 8.8a4.8 4.8 0 0 1 0 6.4"/><path d="M18.4 6a8.8 8.8 0 0 1 0 12"/></svg>',
+  soundOff:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2.5 9 2.5 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>',
+  help:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.3-2.6 3.9"/><circle cx="12" cy="17.3" r="0.6" fill="currentColor"/></svg>'
+};
+
 /** HUD 顶栏按钮回调集合 */
 export interface HudCallbacks {
   onStartExplore: () => void;
@@ -49,7 +67,7 @@ export class HudController {
     }
   }
 
-  /** 同步更新房间名称、礼物进度及开关按钮高亮状态（仅在状态变化时操作 DOM） */
+  /** 同步更新房间名称、礼物进度及图标按钮状态（仅在状态变化时操作 DOM） */
   public syncState(roomName: string, state: AppState, muted: boolean): void {
     if (this.lastRoom !== roomName) {
       this.lastRoom = roomName;
@@ -57,21 +75,31 @@ export class HudController {
     }
     if (this.lastGifts !== state.discoveredGifts.size) {
       this.lastGifts = state.discoveredGifts.size;
-      this.giftCountEl.textContent = `已发现礼物 ${state.discoveredGifts.size} / 3`;
+      this.giftCountEl.textContent = `${state.discoveredGifts.size} / 3`;
     }
     if (this.lastOverview !== state.overviewMode) {
       this.lastOverview = state.overviewMode;
       this.overviewBtn.classList.toggle('is-active', state.overviewMode);
-      this.overviewBtn.textContent = state.overviewMode ? '跟随视角' : '全景视角';
+      this.overviewBtn.innerHTML = state.overviewMode ? HUD_ICONS.overviewCam : HUD_ICONS.followCam;
+      const tip = state.overviewMode ? '当前：全景视角（点击切回跟随）' : '当前：跟随视角（点击切换全景）';
+      this.overviewBtn.title = tip;
+      this.overviewBtn.setAttribute('aria-label', tip);
     }
     if (this.lastDaylight !== state.isDaylight) {
       this.lastDaylight = state.isDaylight;
-      this.dayNightBtn.textContent = state.isDaylight ? '切换夜晚' : '回到白天';
       this.dayNightBtn.classList.toggle('is-active', !state.isDaylight);
+      this.dayNightBtn.innerHTML = state.isDaylight ? HUD_ICONS.sun : HUD_ICONS.moon;
+      const tip = state.isDaylight ? '当前：白天模式（点击切换夜晚）' : '当前：夜晚模式（点击回到白天）';
+      this.dayNightBtn.title = tip;
+      this.dayNightBtn.setAttribute('aria-label', tip);
     }
     if (this.lastMuted !== muted) {
       this.lastMuted = muted;
-      this.muteBtn.textContent = muted ? '音效：关' : '音效：开';
+      this.muteBtn.classList.toggle('is-muted', muted);
+      this.muteBtn.innerHTML = muted ? HUD_ICONS.soundOff : HUD_ICONS.soundOn;
+      const tip = muted ? '当前：音效已关闭（点击开启）' : '当前：音效已开启（点击静音）';
+      this.muteBtn.title = tip;
+      this.muteBtn.setAttribute('aria-label', tip);
     }
   }
 
@@ -110,16 +138,17 @@ export class HudController {
             <span class="room-dot"></span>
             <span id="hud-room-text">小院花架</span>
           </div>
-          <button class="hud-pill hud-btn" id="hud-gift-pill" type="button">
+          <button class="hud-pill hud-btn" id="hud-gift-pill" type="button" title="查看藏宝进度">
             <span>🎁</span>
-            <span id="hud-gift-count">已发现礼物 0 / 3</span>
+            <span class="gift-label-prefix">已发现礼物</span>
+            <span id="hud-gift-count">0 / 3</span>
           </button>
         </div>
-        <div class="hud-pill-group">
-          <button class="hud-pill hud-btn" id="btn-overview" type="button">全景视角</button>
-          <button class="hud-pill hud-btn" id="btn-daynight" type="button">切换夜晚</button>
-          <button class="hud-pill hud-btn" id="btn-mute" type="button">音效：开</button>
-          <button class="hud-pill hud-btn" id="btn-help" type="button">操作说明</button>
+        <div class="hud-pill-group hud-icon-group">
+          <button class="hud-icon-btn hud-btn" id="btn-overview" type="button" title="切换全景/跟随视角" aria-label="切换全景/跟随视角">${HUD_ICONS.followCam}</button>
+          <button class="hud-icon-btn hud-btn" id="btn-daynight" type="button" title="切换白天/夜晚" aria-label="切换白天/夜晚">${HUD_ICONS.sun}</button>
+          <button class="hud-icon-btn hud-btn" id="btn-mute" type="button" title="开关音效" aria-label="开关音效">${HUD_ICONS.soundOn}</button>
+          <button class="hud-icon-btn hud-btn" id="btn-help" type="button" title="操作说明" aria-label="操作说明">${HUD_ICONS.help}</button>
         </div>
       </div>
 

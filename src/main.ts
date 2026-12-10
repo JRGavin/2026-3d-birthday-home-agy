@@ -892,6 +892,7 @@ async function bootstrap(): Promise<void> {
         audio.playClick();
         state.overviewMode = !state.overviewMode;
         cameraController.setOverview(state.overviewMode);
+        hud.showToast(state.overviewMode ? '已切换到全屋全景俯瞰视角。' : '已切回第三人称跟随视角。');
       },
       onToggleDayNight: () => {
         audio.playClick();
@@ -907,7 +908,12 @@ async function bootstrap(): Promise<void> {
         });
       },
       onToggleMute: () => {
-        audio.setMuted(!audio.isMuted());
+        const nextMuted = !audio.isMuted();
+        audio.setMuted(nextMuted);
+        if (!nextMuted) {
+          audio.playClick();
+        }
+        hud.showToast(nextMuted ? '已关闭背景交互音效。' : '已开启温馨交互音效。');
       },
       onOpenHelp: () => {
         if (state.modalOpen) return;

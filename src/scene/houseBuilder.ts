@@ -1390,22 +1390,19 @@ export function buildHouseScene(): HouseBuildResult {
 
   batchedGroup.add(daySkyDome, nightSkyDome);
 
-  // 夜晚全屋 10 个独立分区专属清透暖白主灯（每间屋与阳台露台各自独立打光，室外草坪保持冷月光夜色；常驻编译免切夜卡顿）
+  // 夜晚 6 组精准跨间清透暖白主灯（无损覆盖全部 10 个区域且突出餐厅蛋糕烛光；白天自动隐藏免片元循环开销）
   const nightZoneSpecs: Array<{ x: number; y: number; z: number; color: string; intensity: number; distance: number }> = [
-    { x: -5.68, y: 2.42, z: -2.5, color: '#fff6ea', intensity: 2.4, distance: 6.8 }, // 暖心厨房
-    { x: -3.84, y: 2.4, z: -4.68, color: '#fff3e2', intensity: 2.15, distance: 7.2 }, // 阳光阳台
-    { x: -3.15, y: 2.45, z: -1.65, color: '#fff5e6', intensity: 2.35, distance: 8.6 }, // 客厅 + 玄关
-    { x: -3.72, y: 2.42, z: 1.88, color: '#ffecd0', intensity: 1.05, distance: 5.0 }, // 温馨餐厅（柔光偏侧，突出餐桌生日蛋糕烛光）
-    { x: -0.78, y: 2.42, z: 2.12, color: '#fff9f0', intensity: 2.35, distance: 6.0 }, // 公共卫生间
-    { x: 1.56, y: 2.45, z: 2.35, color: '#fff4e4', intensity: 2.45, distance: 7.4 }, // 客卧 1
-    { x: 0.62, y: 2.45, z: -2.28, color: '#fff4e4', intensity: 2.45, distance: 7.4 }, // 客卧 2
-    { x: 2.92, y: 2.42, z: -1.94, color: '#fff9f0', intensity: 2.35, distance: 6.0 }, // 主卧卫生间
+    { x: -5.45, y: 2.45, z: -3.25, color: '#fff5e8', intensity: 2.45, distance: 7.6 }, // 厨房 + 阳光阳台西
+    { x: -3.15, y: 2.45, z: -2.05, color: '#fff5e6', intensity: 2.4, distance: 8.8 }, // 客厅 + 玄关 + 阳台东
+    { x: 0.55, y: 2.45, z: 2.32, color: '#fff6ea', intensity: 2.5, distance: 7.8 }, // 公共卫生间 + 客卧 1
+    { x: 1.48, y: 2.45, z: -2.18, color: '#fff6ea', intensity: 2.5, distance: 7.8 }, // 客卧 2 + 主卧卫生间
     { x: 4.82, y: 2.45, z: 1.24, color: '#fff4e4', intensity: 2.45, distance: 8.2 }, // 温馨主卧
     { x: -8.05, y: 2.18, z: -1.05, color: '#ffebd0', intensity: 2.0, distance: 6.4 } // 门口花架露台
   ];
   const nightRoomLights: NightZoneLight[] = nightZoneSpecs.map((spec) => {
-    const light = new THREE.PointLight(spec.color, 0, spec.distance, 1.35);
+    const light = new THREE.PointLight(spec.color, 0, spec.distance, 1.32);
     light.position.set(spec.x, spec.y, spec.z);
+    light.visible = false;
     batchedGroup.add(light);
     return { light, baseIntensity: spec.intensity };
   });

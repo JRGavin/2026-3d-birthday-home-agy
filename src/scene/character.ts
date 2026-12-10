@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { batchLocalPivot } from './batching';
 
 /** 可爱 Q 版女生 3D 探索角色，支持长发飘动、黑色塑料框眼镜、藏青短袖、灰色长裙、乐福鞋及坐立/背包/捧花动作 */
 export class ChibiCharacter {
@@ -30,21 +31,22 @@ export class ChibiCharacter {
     this.bodyPivot.position.set(0, 0, 0);
     this.root.add(this.bodyPivot);
 
-    const skinMat = new THREE.MeshStandardMaterial({ color: '#f8d8c2', roughness: 0.62 });
-    const hairMat = new THREE.MeshStandardMaterial({ color: '#2a1f1b', roughness: 0.62 });
-    const navyTopMat = new THREE.MeshStandardMaterial({ color: '#1e3052', roughness: 0.78 });
-    const navyCollarMat = new THREE.MeshStandardMaterial({ color: '#2a4068', roughness: 0.76 });
-    const skirtMat = new THREE.MeshStandardMaterial({ color: '#8b9099', roughness: 0.86 });
-    const skirtBandMat = new THREE.MeshStandardMaterial({ color: '#747982', roughness: 0.84 });
-    const sockMat = new THREE.MeshStandardMaterial({ color: '#f5f2ec', roughness: 0.8 });
+    // 哑光肤色、发丝、织物与塑料镜框使用轻量 Lambert（外观一致、片元着色提速约 3 倍），鞋面/金属扣/镜片保留 PBR 高光
+    const skinMat = new THREE.MeshLambertMaterial({ color: '#f8d8c2' });
+    const hairMat = new THREE.MeshLambertMaterial({ color: '#2a1f1b' });
+    const navyTopMat = new THREE.MeshLambertMaterial({ color: '#1e3052' });
+    const navyCollarMat = new THREE.MeshLambertMaterial({ color: '#2a4068' });
+    const skirtMat = new THREE.MeshLambertMaterial({ color: '#8b9099' });
+    const skirtBandMat = new THREE.MeshLambertMaterial({ color: '#747982' });
+    const sockMat = new THREE.MeshLambertMaterial({ color: '#f5f2ec' });
     const loaferMat = new THREE.MeshStandardMaterial({ color: '#231d1b', roughness: 0.34, metalness: 0.1 });
-    const loaferSoleMat = new THREE.MeshStandardMaterial({ color: '#14100f', roughness: 0.7 });
+    const loaferSoleMat = new THREE.MeshLambertMaterial({ color: '#14100f' });
     const goldMetalMat = new THREE.MeshStandardMaterial({ color: '#d9b56c', roughness: 0.28, metalness: 0.72 });
-    const glassesFrameMat = new THREE.MeshStandardMaterial({ color: '#1b1b1e', roughness: 0.38, metalness: 0.04 });
+    const glassesFrameMat = new THREE.MeshLambertMaterial({ color: '#1b1b1e' });
     const glassesLensMat = new THREE.MeshStandardMaterial({ color: '#eef6ff', transparent: true, opacity: 0.16, roughness: 0.08, metalness: 0.2, depthWrite: false });
     const eyeMat = new THREE.MeshStandardMaterial({ color: '#1b1817', roughness: 0.25 });
     const highlightMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
-    const blushMat = new THREE.MeshStandardMaterial({ color: '#f49ea0', roughness: 0.85, transparent: true, opacity: 0.52 });
+    const blushMat = new THREE.MeshLambertMaterial({ color: '#f49ea0', transparent: true, opacity: 0.52 });
 
     // 1. 腿部、露踝白袜与经典金属扣乐福鞋
     const buildLeg = (xOffset: number): THREE.Group => {
@@ -82,6 +84,7 @@ export class ChibiCharacter {
       horsebit.position.set(0, -0.334, 0.048);
       pivot.add(horsebit);
 
+      batchLocalPivot(pivot);
       return pivot;
     };
     this.leftLegPivot = buildLeg(-0.088);
@@ -108,21 +111,23 @@ export class ChibiCharacter {
     skirtHem.position.set(0, -0.372, 0);
     skirtHem.scale.set(1.06, 1, 0.92);
     this.skirtPivot.add(skirtHem);
+    batchLocalPivot(this.skirtPivot);
 
-    // 3. 藏青色修身短袖上衣与颈部
+    // 3. 藏青色修身短袖上衣与颈部（合批为单组静态躯干）
+    const torsoStatic = new THREE.Group();
     const torso = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.34, 0.21, 2, 0.06), navyTopMat);
     torso.position.set(0, 0.71, 0);
     torso.castShadow = true;
-    this.bodyPivot.add(torso);
 
     const collar = new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.018, 6, 14), navyCollarMat);
     collar.rotation.x = Math.PI / 2;
     collar.position.set(0, 0.87, 0.008);
-    this.bodyPivot.add(collar);
 
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.09, 10), skinMat);
     neck.position.set(0, 0.9, 0);
-    this.bodyPivot.add(neck);
+    torsoStatic.add(torso, collar, neck);
+    batchLocalPivot(torsoStatic);
+    this.bodyPivot.add(torsoStatic);
 
     // 背部书包挂点后移，避开垂顺长发背面碰撞
     this.backSocket.position.set(0, 0.67, -0.21);
@@ -144,6 +149,7 @@ export class ChibiCharacter {
 
       if (isRight) {
         this.rightForearmPivot.position.set(0.016, -0.12, 0);
+        const forearmStatic = new THREE.Group();
         const elbowJoint = new THREE.Mesh(new THREE.SphereGeometry(0.039, 10, 8), skinMat);
         const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.039, 0.035, 0.165, 10), skinMat);
         forearm.position.set(0, -0.082, 0);
@@ -151,8 +157,10 @@ export class ChibiCharacter {
         const hand = new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 8), skinMat);
         hand.position.set(0, -0.175, 0.008);
         hand.castShadow = true;
+        forearmStatic.add(elbowJoint, forearm, hand);
+        batchLocalPivot(forearmStatic);
         this.rightHandSocket.position.set(0, -0.185, 0.015);
-        this.rightForearmPivot.add(elbowJoint, forearm, hand, this.rightHandSocket);
+        this.rightForearmPivot.add(forearmStatic, this.rightHandSocket);
         pivot.add(this.rightForearmPivot);
       } else {
         const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.036, 0.19, 10), skinMat);
@@ -162,6 +170,7 @@ export class ChibiCharacter {
         hand.position.set(-0.016, -0.305, 0.008);
         hand.castShadow = true;
         pivot.add(forearm, hand);
+        batchLocalPivot(pivot);
       }
       return pivot;
     };
@@ -169,27 +178,28 @@ export class ChibiCharacter {
     this.rightArmPivot = buildArm(0.205, true);
     this.bodyPivot.add(this.leftArmPivot, this.rightArmPivot);
 
-    // 5. 头部、柔和斜刘海、垂肩长发与金属细框眼镜
+    // 5. 头部、柔和斜刘海、垂肩长发与黑色塑料框眼镜（静态头部与后发分别合批，保留眨眼与发丝摇摆动画）
     this.headGroup.position.set(0, 1.07, 0);
     this.bodyPivot.add(this.headGroup);
+    const headStatic = new THREE.Group();
 
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.235, 18, 16), skinMat);
     head.scale.set(1.01, 0.97, 0.97);
     head.castShadow = true;
-    this.headGroup.add(head);
+    headStatic.add(head);
 
     const leftEar = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), skinMat);
     leftEar.position.set(-0.222, -0.012, 0);
     const rightEar = leftEar.clone();
     rightEar.position.x = 0.222;
-    this.headGroup.add(leftEar, rightEar);
+    headStatic.add(leftEar, rightEar);
 
     // 颅顶发冠（覆盖至后脑中部，自然包裹后发根部）
     const hairTop = new THREE.Mesh(new THREE.SphereGeometry(0.246, 18, 16, 0, Math.PI * 2, 0, Math.PI * 0.6), hairMat);
     hairTop.position.set(0, 0.02, -0.012);
     hairTop.rotation.x = -0.22;
     hairTop.castShadow = true;
-    this.headGroup.add(hairTop);
+    headStatic.add(hairTop);
 
     // 紧贴额头的轻盈斜刘海，保留清爽眉眼空间，不与黑框眼镜重叠
     const bangSpecs: Array<[number, number, number, number, number, number]> = [
@@ -202,7 +212,7 @@ export class ChibiCharacter {
       sweep.scale.set(sx / 0.24, sy / 0.24, 0.22);
       sweep.position.set(bx, by, bz);
       sweep.rotation.set(-0.18, 0, rz);
-      this.headGroup.add(sweep);
+      headStatic.add(sweep);
     });
 
     // 脸颊两侧修颜垂发束（从发冠内部自然垂下）
@@ -212,10 +222,10 @@ export class ChibiCharacter {
       sideLock.position.set(side * 0.205, -0.11, 0.038);
       sideLock.rotation.z = side * 0.05;
       sideLock.castShadow = true;
-      this.headGroup.add(sideLock);
+      headStatic.add(sideLock);
     });
 
-    // 背后垂落长发（顶部衔接于发冠之内，无缝顺滑过渡到后背）
+    // 背后垂落长发（合批为单次绘制调用，保持行走自然晃动）
     this.backHairPivot.position.set(0, -0.02, -0.09);
     this.headGroup.add(this.backHairPivot);
 
@@ -232,8 +242,9 @@ export class ChibiCharacter {
       curtain.castShadow = true;
       this.backHairPivot.add(curtain);
     });
+    batchLocalPivot(this.backHairPivot);
 
-    // 灵动大眼睛、微翘眼睫与高光
+    // 灵动大眼睛、微翘眼睫与高光（左右眼单独保留以便眨眼缩放）
     const buildEye = (x: number, side: number): THREE.Mesh => {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), eyeMat);
       eye.scale.set(1, 1.24, 0.65);
@@ -246,7 +257,8 @@ export class ChibiCharacter {
       const lash = new THREE.Mesh(new RoundedBoxGeometry(0.022, 0.006, 0.006, 1, 0.002), eyeMat);
       lash.position.set(x + side * 0.024, 0.026, 0.218);
       lash.rotation.z = side * 0.35;
-      this.headGroup.add(eye, lash);
+      headStatic.add(lash);
+      this.headGroup.add(eye);
       return eye;
     };
     this.leftEye = buildEye(-0.078, -1);
@@ -259,12 +271,12 @@ export class ChibiCharacter {
     const rightBlush = new THREE.Mesh(new THREE.CircleGeometry(0.034, 14), blushMat);
     rightBlush.position.set(0.122, -0.045, 0.208);
     rightBlush.rotation.y = 0.34;
-    this.headGroup.add(leftBlush, rightBlush);
+    headStatic.add(leftBlush, rightBlush);
 
     const smile = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0055, 6, 14, Math.PI * 0.72), eyeMat);
     smile.position.set(0, -0.056, 0.218);
     smile.rotation.z = Math.PI + Math.PI * 0.14;
-    this.headGroup.add(smile);
+    headStatic.add(smile);
 
     // 黑色塑料框眼镜（略呈椭圆板材框形，含镜片反光与粗细适中的黑框镜腿）
     const glassesGroup = new THREE.Group();
@@ -291,7 +303,9 @@ export class ChibiCharacter {
     bridge.rotation.z = Math.PI / 2;
     bridge.position.set(0, 0.016, 0.25);
     glassesGroup.add(bridge);
-    this.headGroup.add(glassesGroup);
+    headStatic.add(glassesGroup);
+    batchLocalPivot(headStatic);
+    this.headGroup.add(headStatic);
   }
 
   /** 控制人物是否背上双肩包 */

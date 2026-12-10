@@ -118,25 +118,6 @@ function createSafeWebGLRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer
   return null;
 }
 
-/** 探测当前 WebGL 渲染器是否处于软件光栅回退模式（如 Chrome SwiftShader / WARP / Basic Render Driver） */
-function detectSoftwareRenderer(renderer: THREE.WebGLRenderer): { isSoftware: boolean; rendererName: string } {
-  try {
-    const gl = renderer.getContext();
-    const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
-    const rawName = debugInfo ? String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) ?? '') : String(gl.getParameter(gl.RENDERER) ?? '');
-    const lower = rawName.toLowerCase();
-    const isSoftware =
-      lower.includes('swiftshader') ||
-      lower.includes('llvmpipe') ||
-      lower.includes('software') ||
-      lower.includes('basic render') ||
-      lower.includes('warp');
-    return { isSoftware, rendererName: rawName || 'unknown' };
-  } catch {
-    return { isSoftware: false, rendererName: 'unknown' };
-  }
-}
-
 /** 当浏览器彻底禁用 GPU 硬件加速/WebGL 时，展示清晰友好的排查引导卡片而非白屏 */
 function renderWebGLFallbackCard(modalRoot: HTMLElement): void {
   modalRoot.innerHTML = `
@@ -201,16 +182,11 @@ async function bootstrap(): Promise<void> {
     modalOpen: false
   };
 
-  // 1. 渲染器与场景光影设置（智能探测软件渲染模式 + 动态限制像素总量，保障 Chrome 也能流畅丝滑）
-  let smoothPerfMode = false;
-  const computeSafePixelRatio = (): number => {
-    const area = Math.max(1, window.innerWidth * window.innerHeight);
-    if (smoothPerfMode) {
-      const softCap = Math.sqrt(780_000 / area);
-      return Math.min(window.devicePixelRatio || 1, Math.max(0.65, Math.min(0.92, softCap)));
-    }
-    const areaCap = Math.sqrt(1_650_000 / area);
-    return Math.min(window.devicePixelRatio || 1, Math.max(1, Math.min(1.25, areaCap)));
+  // 1. 渲染器与全画质光影设置（永不降分辨率、永不关阴影与环境反射；改用按需阴影贴图更新实现零画质损失提速）
+  const computeCrispPixelRatio = (): number => {
+    const nativeDpr = window.devicePixelRatio || 1;
+    const cap = window.innerWidth <= 720 ? 2 : 1.5;
+    return Math.max(1, Math.min(nativeDpr, cap));
   };
 
   const renderer = createSafeWebGLRenderer(canvas);
@@ -219,14 +195,14 @@ async function bootstrap(): Promise<void> {
     renderWebGLFallbackCard(modalRoot);
     return;
   }
-  const gpuProbe = detectSoftwareRenderer(renderer);
-  smoothPerfMode = gpuProbe.isSoftware;
-  logger.info('WebGL', `当前 GPU 渲染器: ${gpuProbe.rendererName}（流畅降载模式=${smoothPerfMode}）`);
 
-  renderer.setPixelRatio(computeSafePixelRatio());
+  renderer.setPixelRatio(computeCrispPixelRatio());
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = !smoothPerfMode;
+  renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  // 关闭每帧无条件重绘阴影贴图，仅在角色移动或门/抽屉/礼盒动画时按需刷新，静止/转镜头零阴影通道开销
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
 
@@ -238,6 +214,7 @@ async function bootstrap(): Promise<void> {
   });
   canvas.addEventListener('webglcontextrestored', () => {
     contextLost = false;
+    renderer.shadowMap.needsUpdate = true;
     logger.info('WebGL', 'WebGL 上下文已自动恢复');
   });
 
@@ -250,14 +227,10 @@ async function bootstrap(): Promise<void> {
   const sceneFog = new THREE.Fog(dayBg.clone(), 28, 86);
   scene.fog = sceneFog;
 
-  let envTexture: THREE.Texture | null = null;
-  if (!smoothPerfMode) {
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTexture;
-    pmrem.dispose();
-    scene.environmentIntensity = 0.44;
-  }
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+  scene.environmentIntensity = 0.44;
 
   // 提高近裁剪面至 0.25 显著增强深度缓冲精度，扩展远裁剪面至 180 完整包裹天空穹顶
   const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.25, 180);
@@ -273,12 +246,12 @@ async function bootstrap(): Promise<void> {
   const dayWallEmissive = new THREE.Color('#fffdf8');
   const nightWallEmissive = new THREE.Color('#fff8ee');
 
-  const hemiLight = new THREE.HemisphereLight(dayHemiSky.clone(), dayHemiGround.clone(), smoothPerfMode ? 1.52 : 1.38);
+  const hemiLight = new THREE.HemisphereLight(dayHemiSky.clone(), dayHemiGround.clone(), 1.38);
   scene.add(hemiLight);
 
   const sunLight = new THREE.DirectionalLight(daySunColor.clone(), 1.78);
   sunLight.position.set(-9.5, 14.5, 10.5);
-  sunLight.castShadow = !smoothPerfMode;
+  sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(1024, 1024);
   sunLight.shadow.camera.near = 4;
   sunLight.shadow.camera.far = 34;
@@ -297,31 +270,9 @@ async function bootstrap(): Promise<void> {
   character.root.position.set(-7.95, 0, -0.49);
   character.root.rotation.y = Math.PI / 2;
 
-  // 软件渲染/流畅模式关闭实时阴影时，启用轻柔地面接触阴影圆盘保持立体脚感
-  const contactShadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.24, 16),
-    new THREE.MeshBasicMaterial({ color: '#3b3026', transparent: true, opacity: 0.22, depthWrite: false })
-  );
-  contactShadow.rotation.x = -Math.PI / 2;
-  contactShadow.position.y = 0.012;
-  contactShadow.visible = smoothPerfMode;
-  character.root.add(contactShadow);
-
-  /** 当检测到持续低帧率（如 Chrome 软件光栅回退或低性能集显）时自动切入流畅模式，关闭重阴影与高像素填充 */
-  const enableSmoothPerfMode = (reason: string): void => {
-    if (smoothPerfMode) {
-      return;
-    }
-    smoothPerfMode = true;
-    renderer.shadowMap.enabled = false;
-    renderer.shadowMap.autoUpdate = false;
-    sunLight.castShadow = false;
-    scene.environment = null;
-    contactShadow.visible = true;
-    hemiLight.intensity = THREE.MathUtils.lerp(0.76, 1.52, dayBlend) * (state.candlelightMode ? 0.3 : 1);
-    renderer.setPixelRatio(computeSafePixelRatio());
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    logger.warn('Perf', `已自动切换流畅性能模式（原因：${reason}）`);
+  let shadowDirty = true;
+  const markShadowDirty = (): void => {
+    shadowDirty = true;
   };
 
   const particles = new CozyParticleSystem();
@@ -428,6 +379,7 @@ async function bootstrap(): Promise<void> {
           (opt) => {
             state.heldBouquet = opt.id;
             character.setHeldItem(createBouquetMesh(opt.id, 0.92));
+            markShadowDirty();
             hud.showToast(opt.toast);
             logger.info('Flower', `玩家选择了花束: ${opt.name}`);
           },
@@ -701,6 +653,7 @@ async function bootstrap(): Promise<void> {
         if (state.lollipopStage === 'wrapped') {
           state.lollipopStage = 'unwrapped';
           props.lollipopWrapper.visible = false;
+          markShadowDirty();
           audio.playCandyUnwrap();
           particles.spawnGiftSparkles(new THREE.Vector3(-1.52, 0.62, -4.68));
           hud.showToast('哗啦——糖衣剥开啦，甜甜的草莓香气飘出来了！');
@@ -709,6 +662,7 @@ async function bootstrap(): Promise<void> {
         if (state.lollipopStage === 'unwrapped') {
           state.lollipopStage = 'eaten';
           props.lollipopCandy.visible = false;
+          markShadowDirty();
           audio.playGiftChime();
           particles.spawnGiftSparkles(new THREE.Vector3(-1.52, 0.66, -4.68));
           hud.showToast('咔嚓咔嚓真甜！草莓味棒棒糖下肚，心情瞬间满分 🍬');
@@ -781,6 +735,7 @@ async function bootstrap(): Promise<void> {
           (drink) => {
             audio.playCoffeeBrew();
             character.setHeldItem(createHeldCoffeeCup());
+            markShadowDirty();
             particles.setCoffeeSteam(new THREE.Vector3(-6.28, 1.06, -1.78));
             logger.info('Coffee', `玩家制作了饮品: ${drink.name}`);
           },
@@ -977,7 +932,7 @@ async function bootstrap(): Promise<void> {
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(computeSafePixelRatio());
+    renderer.setPixelRatio(computeCrispPixelRatio());
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
@@ -985,15 +940,28 @@ async function bootstrap(): Promise<void> {
   let lastTime = performance.now();
   let dayBlend = 1;
   let smoothedFps = 60;
-  let lowFpsAccumSec = 0;
   let prevCandlelightMode = false;
   let frameCount = 0;
   let perfLogged = false;
+  let prevSitting = false;
+  let prevLying = false;
+  let prevCharVisible = true;
+  let prevDynamicShadow = false;
+
+  const countActivePointLights = (): number => {
+    let active = 3;
+    for (const zoneLight of house.nightRoomLights) {
+      if (zoneLight.light.visible) {
+        active += 1;
+      }
+    }
+    return active;
+  };
 
   (window as unknown as { __housePerf?: () => { calls: number; triangles: number; lights: number; fps: number } }).__housePerf = () => ({
     calls: renderer.info.render.calls,
     triangles: renderer.info.render.triangles,
-    lights: 3,
+    lights: countActivePointLights(),
     fps: Math.round(smoothedFps)
   });
 
@@ -1028,42 +996,67 @@ async function bootstrap(): Promise<void> {
     cameraController.update(dt, character.root.position);
     particles.update(dt);
 
-    // 动画插值：三间卧室衣柜双门、三处抽屉滑出、淋浴出水、水豚噜噜礼盒与丝绒戒指盒翻盖
+    // 动画插值（到位后自动收敛跳过写入，并追踪是否需要按需更新阴影贴图）
     const smooth = 1 - Math.exp(-9 * dt);
-    props.wardrobeDoors.leftPivot.rotation.y = THREE.MathUtils.lerp(props.wardrobeDoors.leftPivot.rotation.y, state.wardrobeOpen ? -1.78 : 0, smooth);
-    props.wardrobeDoors.rightPivot.rotation.y = THREE.MathUtils.lerp(props.wardrobeDoors.rightPivot.rotation.y, state.wardrobeOpen ? 1.78 : 0, smooth);
-    props.guest1WardrobeDoors.leftPivot.rotation.y = THREE.MathUtils.lerp(props.guest1WardrobeDoors.leftPivot.rotation.y, state.guest1WardrobeOpen ? -1.55 : 0, smooth);
-    props.guest1WardrobeDoors.rightPivot.rotation.y = THREE.MathUtils.lerp(props.guest1WardrobeDoors.rightPivot.rotation.y, state.guest1WardrobeOpen ? 1.55 : 0, smooth);
-    props.guest2WardrobeDoors.leftPivot.rotation.y = THREE.MathUtils.lerp(props.guest2WardrobeDoors.leftPivot.rotation.y, state.guest2WardrobeOpen ? -1.62 : 0, smooth);
-    props.guest2WardrobeDoors.rightPivot.rotation.y = THREE.MathUtils.lerp(props.guest2WardrobeDoors.rightPivot.rotation.y, state.guest2WardrobeOpen ? 1.62 : 0, smooth);
-    props.deskDrawerPivot.position.z = THREE.MathUtils.lerp(props.deskDrawerPivot.position.z, state.drawerOpen ? 2.98 : 3.28, smooth);
-    props.masterNightstandDrawerPivot.position.x = THREE.MathUtils.lerp(props.masterNightstandDrawerPivot.position.x, state.masterNightstandOpen ? 5.84 : 6.14, smooth);
-    props.balconyDrawerPivot.position.z = THREE.MathUtils.lerp(props.balconyDrawerPivot.position.z, state.balconyDrawerOpen ? 0.34 : 0, smooth);
+    let animActive = false;
+    const lerpProp = (current: number, target: number): number => {
+      if (Math.abs(current - target) < 0.0008) {
+        return target;
+      }
+      animActive = true;
+      return THREE.MathUtils.lerp(current, target, smooth);
+    };
+    props.wardrobeDoors.leftPivot.rotation.y = lerpProp(props.wardrobeDoors.leftPivot.rotation.y, state.wardrobeOpen ? -1.78 : 0);
+    props.wardrobeDoors.rightPivot.rotation.y = lerpProp(props.wardrobeDoors.rightPivot.rotation.y, state.wardrobeOpen ? 1.78 : 0);
+    props.guest1WardrobeDoors.leftPivot.rotation.y = lerpProp(props.guest1WardrobeDoors.leftPivot.rotation.y, state.guest1WardrobeOpen ? -1.55 : 0);
+    props.guest1WardrobeDoors.rightPivot.rotation.y = lerpProp(props.guest1WardrobeDoors.rightPivot.rotation.y, state.guest1WardrobeOpen ? 1.55 : 0);
+    props.guest2WardrobeDoors.leftPivot.rotation.y = lerpProp(props.guest2WardrobeDoors.leftPivot.rotation.y, state.guest2WardrobeOpen ? -1.62 : 0);
+    props.guest2WardrobeDoors.rightPivot.rotation.y = lerpProp(props.guest2WardrobeDoors.rightPivot.rotation.y, state.guest2WardrobeOpen ? 1.62 : 0);
+    props.deskDrawerPivot.position.z = lerpProp(props.deskDrawerPivot.position.z, state.drawerOpen ? 2.98 : 3.28);
+    props.masterNightstandDrawerPivot.position.x = lerpProp(props.masterNightstandDrawerPivot.position.x, state.masterNightstandOpen ? 5.84 : 6.14);
+    props.balconyDrawerPivot.position.z = lerpProp(props.balconyDrawerPivot.position.z, state.balconyDrawerOpen ? 0.34 : 0);
 
     updateShowerWaterRig(props.showers.guest, state.guestShowerOn, dt, now * 0.001);
     updateShowerWaterRig(props.showers.master, state.masterShowerOn, dt, now * 0.001);
 
     const updateGiftAnim = (lid: THREE.Group, glowMat: THREE.MeshBasicMaterial, opened: boolean, openAngle = -1.35): void => {
-      lid.rotation.x = THREE.MathUtils.lerp(lid.rotation.x, opened ? openAngle : 0, smooth);
-      glowMat.opacity = THREE.MathUtils.lerp(glowMat.opacity, opened ? 0.36 : 0, smooth);
+      lid.rotation.x = lerpProp(lid.rotation.x, opened ? openAngle : 0);
+      glowMat.opacity = lerpProp(glowMat.opacity, opened ? 0.36 : 0);
     };
     const luluOpened = state.discoveredGifts.has('living-gift');
     updateGiftAnim(props.giftLids.living, props.giftGlowMats.living, luluOpened, -1.85);
-    props.livingLuluPivot.position.y = THREE.MathUtils.lerp(props.livingLuluPivot.position.y, luluOpened ? 0.165 : 0.015, smooth);
-    const nextLuluScale = THREE.MathUtils.lerp(props.livingLuluPivot.scale.x, luluOpened ? 1 : 0.68, smooth);
+    props.livingLuluPivot.position.y = lerpProp(props.livingLuluPivot.position.y, luluOpened ? 0.165 : 0.015);
+    const nextLuluScale = lerpProp(props.livingLuluPivot.scale.x, luluOpened ? 1 : 0.68);
     props.livingLuluPivot.scale.setScalar(nextLuluScale);
 
     // 主卧丝绒戒指盒在打开衣柜时保持完全合上，仅在主动打开戒指盒后翻盖
     updateGiftAnim(props.giftLids.wardrobe, props.giftGlowMats.wardrobe, state.discoveredGifts.has('wardrobe-gift'), -1.6);
     const perfumeOpened = state.discoveredGifts.has('desk-gift');
     updateGiftAnim(props.giftLids.desk, props.giftGlowMats.desk, perfumeOpened, -1.78);
-    props.deskPerfumePivot.position.x = THREE.MathUtils.lerp(props.deskPerfumePivot.position.x, perfumeOpened ? 0 : 0.045, smooth);
-    props.deskPerfumePivot.position.y = THREE.MathUtils.lerp(props.deskPerfumePivot.position.y, perfumeOpened ? 0.055 : 0.045, smooth);
-    props.deskPerfumePivot.rotation.z = THREE.MathUtils.lerp(props.deskPerfumePivot.rotation.z, perfumeOpened ? 0 : Math.PI / 2, smooth);
-    const nextPerfumeScale = THREE.MathUtils.lerp(props.deskPerfumePivot.scale.x, perfumeOpened ? 1 : 0.66, smooth);
+    props.deskPerfumePivot.position.x = lerpProp(props.deskPerfumePivot.position.x, perfumeOpened ? 0 : 0.045);
+    props.deskPerfumePivot.position.y = lerpProp(props.deskPerfumePivot.position.y, perfumeOpened ? 0.055 : 0.045);
+    props.deskPerfumePivot.rotation.z = lerpProp(props.deskPerfumePivot.rotation.z, perfumeOpened ? 0 : Math.PI / 2);
+    const nextPerfumeScale = lerpProp(props.deskPerfumePivot.scale.x, perfumeOpened ? 1 : 0.66);
     props.deskPerfumePivot.scale.setScalar(nextPerfumeScale);
 
-    // 昼夜与烛光氛围平滑过渡（复用零开销环境暖光 + 墙体漫反射点亮全屋各区域，避免夜晚新增点光源掉帧与着色器重编译）
+    // 按需更新阴影贴图：静止与环绕视角时零重绘，移动或开关门期间隔帧（30Hz）刷新阴影，并在停止瞬间补齐收尾帧阴影
+    if (prevSitting !== state.isSitting || prevLying !== state.isLying || prevCharVisible !== character.root.visible) {
+      prevSitting = state.isSitting;
+      prevLying = state.isLying;
+      prevCharVisible = character.root.visible;
+      markShadowDirty();
+    }
+    const isDynamicShadow = speed > 0.01 || animActive;
+    if (prevDynamicShadow && !isDynamicShadow) {
+      markShadowDirty();
+    }
+    prevDynamicShadow = isDynamicShadow;
+    if (shadowDirty || (isDynamicShadow && (frameCount & 1) === 0)) {
+      renderer.shadowMap.needsUpdate = true;
+      shadowDirty = false;
+    }
+
+    // 昼夜与烛光氛围平滑过渡（室外冷月光 + 室内 6 组精准跨间暖白夜灯；白天自动隐藏夜灯免片元循环）
     const targetDay = state.isDaylight && !state.candlelightMode ? 1 : 0;
     if (Math.abs(dayBlend - targetDay) > 0.001 || prevCandlelightMode !== state.candlelightMode) {
       prevCandlelightMode = state.candlelightMode;
@@ -1080,11 +1073,9 @@ async function bootstrap(): Promise<void> {
       house.daySkyDome.visible = nightFactor < 0.99;
 
       const candleEnvRatio = state.candlelightMode ? 0.25 : 1;
-      const hemiDayBase = smoothPerfMode ? 1.52 : 1.38;
-      const hemiNightBase = smoothPerfMode ? 0.64 : 0.56;
       hemiLight.color.copy(dayHemiSky).lerp(nightHemiSky, nightFactor);
       hemiLight.groundColor.copy(dayHemiGround).lerp(nightHemiGround, nightFactor);
-      hemiLight.intensity = THREE.MathUtils.lerp(hemiNightBase, hemiDayBase, dayBlend) * (state.candlelightMode ? 0.34 : 1);
+      hemiLight.intensity = THREE.MathUtils.lerp(0.56, 1.38, dayBlend) * (state.candlelightMode ? 0.34 : 1);
 
       sunLight.color.copy(daySunColor).lerp(nightSunColor, nightFactor);
       sunLight.intensity = THREE.MathUtils.lerp(0.28, 1.78, dayBlend) * candleEnvRatio;
@@ -1093,14 +1084,14 @@ async function bootstrap(): Promise<void> {
       house.wallCapMat.emissive.copy(dayWallEmissive).lerp(nightWallEmissive, nightFactor);
       house.wallMat.emissiveIntensity = THREE.MathUtils.lerp(0.18, 0.42, dayBlend) * (state.candlelightMode ? 0.14 : 1);
       house.wallCapMat.emissiveIntensity = THREE.MathUtils.lerp(0.14, 0.46, dayBlend) * (state.candlelightMode ? 0.14 : 1);
-      if (envTexture && !smoothPerfMode) {
-        scene.environmentIntensity = THREE.MathUtils.lerp(0.22, 0.46, dayBlend) * (state.candlelightMode ? 0.32 : 1);
-      }
+      scene.environmentIntensity = THREE.MathUtils.lerp(0.22, 0.46, dayBlend) * (state.candlelightMode ? 0.32 : 1);
       house.porchBulbMat.emissiveIntensity = THREE.MathUtils.lerp(1.5, 0.7, dayBlend) * (state.candlelightMode ? 0.3 : 1);
 
-      // 坐到蛋糕前许愿时全屋顶灯柔和熄灭，突出 5 支生日蜡烛的专属烛光氛围
+      // 坐到蛋糕前许愿时全屋顶灯柔和熄灭，白天彻底关闭 visible 免片元着色器开销
       const zoneCandleRatio = state.candlelightMode ? 0 : 1;
+      const zoneVisible = nightFactor > 0.01 && !state.candlelightMode;
       for (const zoneLight of house.nightRoomLights) {
+        zoneLight.light.visible = zoneVisible;
         zoneLight.light.intensity = nightFactor * zoneLight.baseIntensity * zoneCandleRatio;
       }
     }
@@ -1137,19 +1128,8 @@ async function bootstrap(): Promise<void> {
     }
 
     frameCount += 1;
-    // 全时段持续监测帧率：白天或夜晚只要连续 2.5 秒低于 34 FPS，即刻切入流畅模式保帧
-    if (!smoothPerfMode && frameCount > 60) {
-      if (smoothedFps < 34) {
-        lowFpsAccumSec += dt;
-        if (lowFpsAccumSec >= 2.5) {
-          enableSmoothPerfMode(`持续低帧率 ${Math.round(smoothedFps)} FPS`);
-        }
-      } else {
-        lowFpsAccumSec = Math.max(0, lowFpsAccumSec - dt * 0.5);
-      }
-    }
-    if (frameCount === 90 || frameCount === 240 || frameCount === 360) {
-      const perfText = `calls=${renderer.info.render.calls}, triangles=${renderer.info.render.triangles}, fps=${Math.round(smoothedFps)}, dpr=${renderer.getPixelRatio().toFixed(2)}, soft=${smoothPerfMode ? 1 : 0}`;
+    if (frameCount === 90 || frameCount % 180 === 0) {
+      const perfText = `calls=${renderer.info.render.calls}, triangles=${renderer.info.render.triangles}, lights=${countActivePointLights()}, fps=${Math.round(smoothedFps)}, dpr=${renderer.getPixelRatio().toFixed(2)}`;
       canvas.setAttribute('aria-label', `3D 生日小屋画布 (${perfText})`);
       if (!perfLogged) {
         perfLogged = true;

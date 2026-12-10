@@ -1,0 +1,31 @@
+src/main.ts
+  s_aac5d21b965467::t_6be9db6da924c8 5,562-563,565,568,577-578,580,583,638,649,665,669,1012-1015
+src/scene/character.ts
+  s_e0f313401e8462::t_7771448d42f458 17,25,311-315,335-346,385-388
+src/scene/propsBuilder.ts
+  s_aac5d21b965467::t_8ebb68c363d726 195-213,1141,1146,1149-1157,1169-1170,1175-1177,1179-1180,1183-1187,1190,1194,1200-1203,1210-1211,1213-1216,1220-1222,1226-1228,1797-1798
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5a7dcd2ac87ef50617e6e2ba2a68fdef6092aae854fd5ce16aac6f6b073b9802",
+  "prompts": {},
+  "sessions": {
+    "s_aac5d21b965467": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b1f-847a-72b1-a7ec-4f0462934c5c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "黄家荣 <huangjiarong@rainbowcn.com>"
+    },
+    "s_e0f313401e8462": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b35-9e83-7981-837d-370ea6f86312",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "黄家荣 <huangjiarong@rainbowcn.com>"
+    }
+  }
+}

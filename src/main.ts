@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { ChibiCharacter } from './scene/character';
 import { buildHouseScene } from './scene/houseBuilder';
-import { buildInteractiveProps, createBouquetMesh, createHeldCoffeeCup, updateShowerWaterRig } from './scene/propsBuilder';
+import { buildInteractiveProps, createBouquetMesh, createHeldCoffeeCup, createMouthLollipopMesh, updateShowerWaterRig } from './scene/propsBuilder';
 import { CameraController } from './systems/cameraController';
 import { InteractionManager } from './systems/interactions';
 import { MovementController } from './systems/movement';
@@ -559,13 +559,13 @@ async function bootstrap(): Promise<void> {
     {
       id: 'guest1-wardrobe',
       root: props.propRoots.guest1Wardrobe,
-      anchor: new THREE.Vector3(2.1, 0, 1.04),
-      bounds: [{ minX: 1.29, maxX: 2.91, minZ: 0.75, maxZ: 1.33 }],
+      anchor: new THREE.Vector3(2.36, 0, 1.04),
+      bounds: [{ minX: 1.82, maxX: 2.91, minZ: 0.75, maxZ: 1.33 }],
       allowedSpaces: ['guest-room-1'],
-      interactRadius: 0.64,
+      interactRadius: 0.54,
       priority: 2,
       isAvailable: () => true,
-      getPrompt: () => (state.guest1WardrobeOpen ? '关上客卧1衣柜门' : '打开客卧1衣柜门'),
+      getPrompt: () => (state.guest1WardrobeOpen ? '关上客卧1衣柜右侧柜门' : '打开客卧1衣柜右侧柜门'),
       onInteract: () => {
         state.guest1WardrobeOpen = !state.guest1WardrobeOpen;
         audio.playDoor(state.guest1WardrobeOpen);
@@ -574,13 +574,13 @@ async function bootstrap(): Promise<void> {
     {
       id: 'guest2-wardrobe',
       root: props.propRoots.guest2Wardrobe,
-      anchor: new THREE.Vector3(1.68, 0, -2.84),
-      bounds: [{ minX: 1.4, maxX: 1.96, minZ: -3.73, maxZ: -1.95 }],
+      anchor: new THREE.Vector3(1.68, 0, -2.55),
+      bounds: [{ minX: 1.4, maxX: 1.96, minZ: -3.14, maxZ: -1.95 }],
       allowedSpaces: ['guest-room-2'],
-      interactRadius: 0.64,
+      interactRadius: 0.54,
       priority: 2,
       isAvailable: () => true,
-      getPrompt: () => (state.guest2WardrobeOpen ? '关上客卧2衣柜门' : '打开客卧2衣柜门'),
+      getPrompt: () => (state.guest2WardrobeOpen ? '关上客卧2衣柜右侧柜门' : '打开客卧2衣柜右侧柜门'),
       onInteract: () => {
         state.guest2WardrobeOpen = !state.guest2WardrobeOpen;
         audio.playDoor(state.guest2WardrobeOpen);
@@ -635,7 +635,7 @@ async function bootstrap(): Promise<void> {
           return '拆开抽屉里的棒棒糖糖衣';
         }
         if (state.lollipopStage === 'unwrapped') {
-          return '吃掉这根草莓棒棒糖';
+          return '把草莓棒棒糖含进嘴里';
         }
         return '推回阳台柜抽屉';
       },
@@ -646,7 +646,7 @@ async function bootstrap(): Promise<void> {
           if (state.lollipopStage === 'wrapped') {
             hud.showToast('第二层抽屉里居然藏着一根包着糖衣的草莓棒棒糖！');
           } else if (state.lollipopStage === 'unwrapped') {
-            hud.showToast('剥好糖衣的草莓棒棒糖还在抽屉里等你吃呢。');
+            hud.showToast('剥好糖衣的草莓棒棒糖还在抽屉里等你含进嘴里呢。');
           }
           return;
         }
@@ -662,10 +662,11 @@ async function bootstrap(): Promise<void> {
         if (state.lollipopStage === 'unwrapped') {
           state.lollipopStage = 'eaten';
           props.lollipopCandy.visible = false;
+          character.setMouthLollipop(createMouthLollipopMesh());
           markShadowDirty();
           audio.playGiftChime();
           particles.spawnGiftSparkles(new THREE.Vector3(-1.52, 0.66, -4.68));
-          hud.showToast('咔嚓咔嚓真甜！草莓味棒棒糖下肚，心情瞬间满分 🍬');
+          hud.showToast('草莓棒棒糖含在嘴里啦，甜甜的草莓味陪你慢慢逛小屋 🍭');
           return;
         }
         state.balconyDrawerOpen = false;
@@ -1008,10 +1009,10 @@ async function bootstrap(): Promise<void> {
     };
     props.wardrobeDoors.leftPivot.rotation.y = lerpProp(props.wardrobeDoors.leftPivot.rotation.y, state.wardrobeOpen ? -1.78 : 0);
     props.wardrobeDoors.rightPivot.rotation.y = lerpProp(props.wardrobeDoors.rightPivot.rotation.y, state.wardrobeOpen ? 1.78 : 0);
-    props.guest1WardrobeDoors.leftPivot.rotation.y = lerpProp(props.guest1WardrobeDoors.leftPivot.rotation.y, state.guest1WardrobeOpen ? -1.55 : 0);
-    props.guest1WardrobeDoors.rightPivot.rotation.y = lerpProp(props.guest1WardrobeDoors.rightPivot.rotation.y, state.guest1WardrobeOpen ? 1.55 : 0);
-    props.guest2WardrobeDoors.leftPivot.rotation.y = lerpProp(props.guest2WardrobeDoors.leftPivot.rotation.y, state.guest2WardrobeOpen ? -1.62 : 0);
-    props.guest2WardrobeDoors.rightPivot.rotation.y = lerpProp(props.guest2WardrobeDoors.rightPivot.rotation.y, state.guest2WardrobeOpen ? 1.62 : 0);
+    props.guest1WardrobeDoors.leftPivot.rotation.y = lerpProp(props.guest1WardrobeDoors.leftPivot.rotation.y, state.guest1WardrobeOpen ? -1.48 : 0);
+    props.guest1WardrobeDoors.rightPivot.rotation.y = lerpProp(props.guest1WardrobeDoors.rightPivot.rotation.y, state.guest1WardrobeOpen ? 1.48 : 0);
+    props.guest2WardrobeDoors.leftPivot.rotation.y = lerpProp(props.guest2WardrobeDoors.leftPivot.rotation.y, state.guest2WardrobeOpen ? -1.48 : 0);
+    props.guest2WardrobeDoors.rightPivot.rotation.y = lerpProp(props.guest2WardrobeDoors.rightPivot.rotation.y, state.guest2WardrobeOpen ? 1.48 : 0);
     props.deskDrawerPivot.position.z = lerpProp(props.deskDrawerPivot.position.z, state.drawerOpen ? 2.98 : 3.28);
     props.masterNightstandDrawerPivot.position.x = lerpProp(props.masterNightstandDrawerPivot.position.x, state.masterNightstandOpen ? 5.84 : 6.14);
     props.balconyDrawerPivot.position.z = lerpProp(props.balconyDrawerPivot.position.z, state.balconyDrawerOpen ? 0.34 : 0);

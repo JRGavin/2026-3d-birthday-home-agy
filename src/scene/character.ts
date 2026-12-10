@@ -14,6 +14,7 @@ export class ChibiCharacter {
   public readonly rightLegPivot = new THREE.Group();
   public readonly backSocket = new THREE.Group();
   public readonly rightHandSocket = new THREE.Group();
+  public readonly mouthSocket = new THREE.Group();
 
   private readonly skirtPivot = new THREE.Group();
   private readonly backHairPivot = new THREE.Group();
@@ -21,6 +22,7 @@ export class ChibiCharacter {
   private readonly rightEye: THREE.Mesh;
   private readonly backpackMesh: THREE.Group;
   private heldItem: THREE.Object3D | null = null;
+  private mouthLollipop: THREE.Object3D | null = null;
   private walkPhase = 0;
   private blinkTimer = 2.4;
   private sitting = false;
@@ -306,6 +308,11 @@ export class ChibiCharacter {
     headStatic.add(glassesGroup);
     batchLocalPivot(headStatic);
     this.headGroup.add(headStatic);
+
+    // 嘴部棒棒糖挂点：精准对准微笑嘴唇右中段（y = -0.081），仅白色糖棍往前往下自然伸出
+    this.mouthSocket.position.set(0.014, -0.081, 0.214);
+    this.mouthSocket.rotation.set(0.42, 0.34, 0);
+    this.headGroup.add(this.mouthSocket);
   }
 
   /** 控制人物是否背上双肩包 */
@@ -322,6 +329,18 @@ export class ChibiCharacter {
     if (mesh) {
       this.heldItem = mesh;
       this.rightHandSocket.add(mesh);
+    }
+  }
+
+  /** 为人物嘴角设置或取下口含棒棒糖状态 */
+  public setMouthLollipop(mesh: THREE.Object3D | null): void {
+    if (this.mouthLollipop) {
+      this.mouthSocket.remove(this.mouthLollipop);
+      this.mouthLollipop = null;
+    }
+    if (mesh) {
+      this.mouthLollipop = mesh;
+      this.mouthSocket.add(mesh);
     }
   }
 
@@ -363,6 +382,10 @@ export class ChibiCharacter {
   /** 每帧驱动人物眨眼、长裙摆动、长发微晃、待机呼吸、行走与坐姿过渡 */
   public update(dt: number, moveSpeed: number): void {
     this.blinkTimer -= dt;
+    if (this.mouthLollipop) {
+      // 含着棒棒糖时白色糖棍随呼吸轻轻上下点动，保持生动自然
+      this.mouthSocket.rotation.x = 0.42 + Math.sin(performance.now() * 0.0042) * 0.05;
+    }
     if (this.blinkTimer <= 0) {
       const eyeScaleY = this.blinkTimer > -0.11 ? 0.12 : 1.24;
       this.leftEye.scale.y = eyeScaleY;

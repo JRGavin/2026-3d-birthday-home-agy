@@ -192,6 +192,25 @@ export function createHeldCoffeeCup(): THREE.Group {
   return cup;
 }
 
+/** 创建口含棒棒糖模型（糖果含在口腔内，仅露出自然往前往下伸出的白色糖棍） */
+export function createMouthLollipopMesh(): THREE.Group {
+  const lollipop = new THREE.Group();
+  const stickMat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+
+  // 白色纸棍从口腔内侧（z = -0.02）平滑伸出至口外（z = +0.14），末端配圆润收口
+  const stickLen = 0.16;
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, stickLen, 8), stickMat);
+  stick.rotation.x = Math.PI / 2;
+  stick.position.set(0, 0, stickLen / 2 - 0.02);
+
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 8, 6), stickMat);
+  tip.position.set(0, 0, stickLen - 0.02);
+
+  lollipop.add(stick, tip);
+  batchLocalPivot(lollipop);
+  return lollipop;
+}
+
 /** 创建带凹框线立体门板、金属把手的通用柜门部件 */
 function createFramedDoorPanel(
   w: number,
@@ -1119,16 +1138,23 @@ export function buildInteractiveProps(): PropsBuildResult {
   masterBedProxy.add(bedHitBox);
   group.add(masterBedProxy);
 
-  // 8. 两个次卧可开关门的原木衣柜（客卧1 + 客卧2，内配挂衣杆、彩衣与折叠毛衣）
+  // 8. 两个次卧三扇门原木衣柜（客卧1 + 客卧2：三扇等宽门，最左门固定不可开，仅右侧两扇门可对开）
   const createGuestOpenableWardrobe = (
     wWidth: number,
     wDepth: number,
     coats: string[]
-  ): { root: THREE.Group; leftPivot: THREE.Group; rightPivot: THREE.Group } => {
+  ): { root: THREE.Group; openableRoot: THREE.Group; leftPivot: THREE.Group; rightPivot: THREE.Group } => {
     const wRoot = new THREE.Group();
     const wHeight = 2.15;
-    const openW = Math.min(1.16, wWidth - 0.12);
-    const sideW = Math.max(0, (wWidth - openW) / 2);
+    const outerMargin = 0.024;
+    const doorGap = 0.014;
+    const doorW = (wWidth - outerMargin * 2 - doorGap * 2) / 3;
+    // 左侧固定单门区与右侧双门对开区以竖向木隔板明确分隔
+    const dividerX = -doorW / 2 - doorGap / 2;
+    const rightBayMinX = dividerX + 0.022;
+    const rightBayMaxX = wWidth / 2 - 0.042;
+    const rightBayW = rightBayMaxX - rightBayMinX;
+    const rightBayCenterX = (rightBayMinX + rightBayMaxX) / 2;
     const wStatic = new THREE.Group();
 
     const plinth = new THREE.Mesh(new THREE.BoxGeometry(wWidth - 0.04, 0.09, wDepth - 0.05), darkWoodMat);
@@ -1140,64 +1166,66 @@ export function buildInteractiveProps(): PropsBuildResult {
     leftSide.castShadow = true;
     const rightSide = leftSide.clone();
     rightSide.position.x = wWidth / 2 - 0.021;
+    const midDivider = new THREE.Mesh(new THREE.BoxGeometry(0.036, wHeight - 0.14, wDepth - 0.06), oakMat);
+    midDivider.position.set(dividerX, 0.1 + (wHeight - 0.14) / 2, -0.01);
     const topCap = new THREE.Mesh(new RoundedBoxGeometry(wWidth + 0.02, 0.052, wDepth + 0.03, 2, 0.014), oakMat);
     topCap.position.set(0, wHeight - 0.01, 0.01);
     const botBoard = new THREE.Mesh(new THREE.BoxGeometry(wWidth - 0.04, 0.04, wDepth - 0.04), oakMat);
     botBoard.position.set(0, 0.1, 0);
-    const midShelf = new THREE.Mesh(new THREE.BoxGeometry(openW - 0.04, 0.036, wDepth - 0.08), oakMat);
-    midShelf.position.set(0, 0.66, -0.02);
-    const hangRod = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, openW - 0.06, 8), metalMat);
+    const midShelf = new THREE.Mesh(new THREE.BoxGeometry(rightBayW - 0.01, 0.036, wDepth - 0.08), oakMat);
+    midShelf.position.set(rightBayCenterX, 0.66, -0.02);
+    const hangRod = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, rightBayW - 0.02, 8), metalMat);
     hangRod.rotation.z = Math.PI / 2;
-    hangRod.position.set(0, 1.82, 0);
-    wStatic.add(plinth, back, leftSide, rightSide, topCap, botBoard, midShelf, hangRod);
+    hangRod.position.set(rightBayCenterX, 1.82, 0);
+    wStatic.add(plinth, back, leftSide, rightSide, midDivider, topCap, botBoard, midShelf, hangRod);
 
     const doorHeight = wHeight - 0.16;
-    if (sideW > 0.16) {
-      const sidePanelL = createFramedDoorPanel(sideW - 0.02, doorHeight, 0.036, oakMat, creamMat, brassMat, 1, false);
-      sidePanelL.position.set(-openW / 2 - sideW / 2, 0.12 + doorHeight / 2, wDepth / 2);
-      const sidePanelR = createFramedDoorPanel(sideW - 0.02, doorHeight, 0.036, oakMat, creamMat, brassMat, -1, false);
-      sidePanelR.position.set(openW / 2 + sideW / 2, 0.12 + doorHeight / 2, wDepth / 2);
-      wStatic.add(sidePanelL, sidePanelR);
-    }
+    const doorCenterY = 0.12 + doorHeight / 2;
+    // 最左侧固定柜门（等宽三门之一，不可打开）
+    const fixedLeftDoor = createFramedDoorPanel(doorW, doorHeight, 0.036, oakMat, creamMat, brassMat, 1, false);
+    fixedLeftDoor.position.set(-doorW - doorGap, doorCenterY, wDepth / 2);
+    wStatic.add(fixedLeftDoor);
 
     coats.forEach((hex, idx) => {
-      const cx = -openW * 0.34 + (idx / Math.max(1, coats.length - 1)) * (openW * 0.68);
+      const cx = rightBayMinX + 0.13 + (idx / Math.max(1, coats.length - 1)) * Math.max(0.2, rightBayW - 0.26);
       const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.07, 6), metalMat);
       hanger.position.set(cx, 1.78, 0);
       const cloth = new THREE.Mesh(
-        new RoundedBoxGeometry(0.17, 0.62 + (idx % 2) * 0.1, 0.085, 2, 0.028),
+        new RoundedBoxGeometry(0.16, 0.62 + (idx % 2) * 0.1, 0.085, 2, 0.028),
         new THREE.MeshLambertMaterial({ color: hex })
       );
       cloth.position.set(cx, 1.44, 0);
       wStatic.add(hanger, cloth);
     });
-    const knitA = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.09, 0.3, 2, 0.02), creamMat);
-    knitA.position.set(-0.22, 0.17, 0);
-    const knitB = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.085, 0.28, 2, 0.02), sageMat);
-    knitB.position.set(0.22, 0.17, 0);
+    const knitA = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.09, 0.3, 2, 0.02), creamMat);
+    knitA.position.set(rightBayCenterX - rightBayW * 0.22, 0.17, 0);
+    const knitB = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.085, 0.28, 2, 0.02), sageMat);
+    knitB.position.set(rightBayCenterX + rightBayW * 0.22, 0.17, 0);
     wStatic.add(knitA, knitB);
     batchLocalPivot(wStatic);
     wStatic.matrixAutoUpdate = false;
     wStatic.updateMatrix();
     wRoot.add(wStatic);
 
-    const leafW = openW / 2 - 0.018;
+    // 仅右侧两扇门挂载到可交互子组：中间门左轴外开、最右门右轴外开，左门彻底固定不可交互
+    const openableRoot = new THREE.Group();
     const leftPivot = new THREE.Group();
-    leftPivot.position.set(-openW / 2 + 0.012, 0.12 + doorHeight / 2, wDepth / 2);
-    const leftLeaf = createFramedDoorPanel(leafW, doorHeight, 0.036, oakMat, creamMat, brassMat, 1, false);
-    leftLeaf.position.set(leafW / 2, 0, 0);
-    leftPivot.add(leftLeaf);
+    leftPivot.position.set(-doorW / 2, doorCenterY, wDepth / 2);
+    const middleLeaf = createFramedDoorPanel(doorW, doorHeight, 0.036, oakMat, creamMat, brassMat, 1, false);
+    middleLeaf.position.set(doorW / 2, 0, 0);
+    leftPivot.add(middleLeaf);
     batchLocalPivot(leftPivot);
 
     const rightPivot = new THREE.Group();
-    rightPivot.position.set(openW / 2 - 0.012, 0.12 + doorHeight / 2, wDepth / 2);
-    const rightLeaf = createFramedDoorPanel(leafW, doorHeight, 0.036, oakMat, creamMat, brassMat, -1, false);
-    rightLeaf.position.set(-leafW / 2, 0, 0);
+    rightPivot.position.set(doorW * 1.5 + doorGap, doorCenterY, wDepth / 2);
+    const rightLeaf = createFramedDoorPanel(doorW, doorHeight, 0.036, oakMat, creamMat, brassMat, -1, false);
+    rightLeaf.position.set(-doorW / 2, 0, 0);
     rightPivot.add(rightLeaf);
     batchLocalPivot(rightPivot);
 
-    wRoot.add(leftPivot, rightPivot);
-    return { root: wRoot, leftPivot, rightPivot };
+    openableRoot.add(leftPivot, rightPivot);
+    wRoot.add(openableRoot);
+    return { root: wRoot, openableRoot, leftPivot, rightPivot };
   };
 
   // 客卧 1（南次卧）可开原木衣柜
@@ -1766,8 +1794,8 @@ export function buildInteractiveProps(): PropsBuildResult {
       livingTv,
       wardrobe,
       wardrobeGift: wardrobeGiftBuilt.root,
-      guest1Wardrobe: guest1WardrobeBuilt.root,
-      guest2Wardrobe: guest2WardrobeBuilt.root,
+      guest1Wardrobe: guest1WardrobeBuilt.openableRoot,
+      guest2Wardrobe: guest2WardrobeBuilt.openableRoot,
       bedsideLamp,
       masterNightstand: masterNightstandDrawerPivot,
       masterBed: masterBedProxy,

@@ -1,0 +1,25 @@
+src/main.ts
+  s_aac5d21b965467::t_692644784e9e55 121-139,204-205,208-213,222-225,228,253-260,267,272,291-315,1062,1064-1069,1073,1075,1084,1087,1109-1112,1114
+src/scene/houseBuilder.ts
+  s_aac5d21b965467::t_be09b5ebf200c7 1391,1394-1396,1399,1401
+src/scene/propsBuilder.ts
+  s_aac5d21b965467::t_ec7015ca387264 8,23,27-28,108-110,116,118-122,355,359,1061-1063,1068,1072,1074-1076,1078-1080,1229,1232-1235,1237-1241,1243-1244,1266,1367,1392,1523,1539-1546,1551-1561,1573-1575
+src/scene/textures.ts
+  s_aac5d21b965467::t_02ad61509c0e46 896-914
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "63bb11cb96aa3646264eb0cc30ccb54d259c4f7bb6554cb779137ba8dba0d6ee",
+  "prompts": {},
+  "sessions": {
+    "s_aac5d21b965467": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b1f-847a-72b1-a7ec-4f0462934c5c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "黄家荣 <huangjiarong@rainbowcn.com>"
+    }
+  }
+}

@@ -1075,24 +1075,25 @@ async function bootstrap(): Promise<void> {
 
       const candleEnvRatio = state.candlelightMode ? 0.25 : 1;
       const hemiDayBase = smoothPerfMode ? 1.52 : 1.38;
-      const hemiNightBase = smoothPerfMode ? 0.58 : 0.5;
+      const hemiNightBase = smoothPerfMode ? 0.64 : 0.56;
       hemiLight.color.copy(dayHemiSky).lerp(nightHemiSky, nightFactor);
       hemiLight.groundColor.copy(dayHemiGround).lerp(nightHemiGround, nightFactor);
-      hemiLight.intensity = THREE.MathUtils.lerp(hemiNightBase, hemiDayBase, dayBlend) * (state.candlelightMode ? 0.36 : 1);
+      hemiLight.intensity = THREE.MathUtils.lerp(hemiNightBase, hemiDayBase, dayBlend) * (state.candlelightMode ? 0.34 : 1);
 
       sunLight.color.copy(daySunColor).lerp(nightSunColor, nightFactor);
-      sunLight.intensity = THREE.MathUtils.lerp(0.26, 1.78, dayBlend) * candleEnvRatio;
+      sunLight.intensity = THREE.MathUtils.lerp(0.28, 1.78, dayBlend) * candleEnvRatio;
 
       house.wallMat.emissive.copy(dayWallEmissive).lerp(nightWallEmissive, nightFactor);
       house.wallCapMat.emissive.copy(dayWallEmissive).lerp(nightWallEmissive, nightFactor);
-      house.wallMat.emissiveIntensity = THREE.MathUtils.lerp(0.11, 0.42, dayBlend) * (state.candlelightMode ? 0.16 : 1);
-      house.wallCapMat.emissiveIntensity = THREE.MathUtils.lerp(0.08, 0.46, dayBlend) * (state.candlelightMode ? 0.16 : 1);
+      house.wallMat.emissiveIntensity = THREE.MathUtils.lerp(0.18, 0.42, dayBlend) * (state.candlelightMode ? 0.14 : 1);
+      house.wallCapMat.emissiveIntensity = THREE.MathUtils.lerp(0.14, 0.46, dayBlend) * (state.candlelightMode ? 0.14 : 1);
       if (envTexture && !smoothPerfMode) {
-        scene.environmentIntensity = THREE.MathUtils.lerp(0.2, 0.46, dayBlend) * (state.candlelightMode ? 0.32 : 1);
+        scene.environmentIntensity = THREE.MathUtils.lerp(0.22, 0.46, dayBlend) * (state.candlelightMode ? 0.32 : 1);
       }
       house.porchBulbMat.emissiveIntensity = THREE.MathUtils.lerp(1.5, 0.7, dayBlend) * (state.candlelightMode ? 0.3 : 1);
 
-      const zoneCandleRatio = state.candlelightMode ? 0.12 : 1;
+      // 坐到蛋糕前许愿时全屋顶灯柔和熄灭，突出 5 支生日蜡烛的专属烛光氛围
+      const zoneCandleRatio = state.candlelightMode ? 0 : 1;
       for (const zoneLight of house.nightRoomLights) {
         zoneLight.light.intensity = nightFactor * zoneLight.baseIntensity * zoneCandleRatio;
       }
@@ -1115,7 +1116,10 @@ async function bootstrap(): Promise<void> {
         flame.scale.set(0.7 * flicker, 1.55 * flicker, 0.7 * flicker);
       }
     });
-    props.cakeLight.intensity = state.candlesLit ? (state.candlelightMode ? 2.5 : 0.8) + Math.sin(now * 0.012) * 0.16 : 0;
+    const normalCakeIntensity = THREE.MathUtils.lerp(1.45, 0.75, dayBlend);
+    props.cakeLight.intensity = state.candlesLit
+      ? (state.candlelightMode ? 3.2 : normalCakeIntensity) + Math.sin(now * 0.012) * 0.2
+      : 0;
 
     // 交互就近与正脸朝向检测（隐藏项静默不展示底部提示胶囊）
     const nearest = state.started && !state.modalOpen ? interactions.updateNearest(character.root.position, character.root.rotation.y) : null;

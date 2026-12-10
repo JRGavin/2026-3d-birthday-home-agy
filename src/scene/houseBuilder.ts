@@ -1390,14 +1390,21 @@ export function buildHouseScene(): HouseBuildResult {
 
   batchedGroup.add(daySkyDome, nightSkyDome);
 
-  // 夜晚室内专属清透暖白主照明（仅照亮室内各房间，不染黄室外月光草坪；保持常驻避免昼夜切换重编译卡顿）
+  // 夜晚全屋 10 个独立分区专属清透暖白主灯（每间屋与阳台露台各自独立打光，室外草坪保持冷月光夜色；常驻编译免切夜卡顿）
   const nightZoneSpecs: Array<{ x: number; y: number; z: number; color: string; intensity: number; distance: number }> = [
-    { x: -5.15, y: 2.45, z: -1.95, color: '#fff5e6', intensity: 1.7, distance: 8.6 }, // 厨房 + 玄关 + 阳台西
-    { x: 0.2, y: 2.45, z: 0.45, color: '#fff4e4', intensity: 1.85, distance: 10.2 }, // 客餐厅 + 公卫 + 客卧1/2 + 过道
-    { x: 4.55, y: 2.45, z: 0.75, color: '#fff4e4', intensity: 1.75, distance: 8.6 } // 主卧 + 主卫
+    { x: -5.68, y: 2.42, z: -2.5, color: '#fff6ea', intensity: 2.4, distance: 6.8 }, // 暖心厨房
+    { x: -3.84, y: 2.4, z: -4.68, color: '#fff3e2', intensity: 2.15, distance: 7.2 }, // 阳光阳台
+    { x: -3.15, y: 2.45, z: -1.65, color: '#fff5e6', intensity: 2.35, distance: 8.6 }, // 客厅 + 玄关
+    { x: -3.72, y: 2.42, z: 1.88, color: '#ffecd0', intensity: 1.05, distance: 5.0 }, // 温馨餐厅（柔光偏侧，突出餐桌生日蛋糕烛光）
+    { x: -0.78, y: 2.42, z: 2.12, color: '#fff9f0', intensity: 2.35, distance: 6.0 }, // 公共卫生间
+    { x: 1.56, y: 2.45, z: 2.35, color: '#fff4e4', intensity: 2.45, distance: 7.4 }, // 客卧 1
+    { x: 0.62, y: 2.45, z: -2.28, color: '#fff4e4', intensity: 2.45, distance: 7.4 }, // 客卧 2
+    { x: 2.92, y: 2.42, z: -1.94, color: '#fff9f0', intensity: 2.35, distance: 6.0 }, // 主卧卫生间
+    { x: 4.82, y: 2.45, z: 1.24, color: '#fff4e4', intensity: 2.45, distance: 8.2 }, // 温馨主卧
+    { x: -8.05, y: 2.18, z: -1.05, color: '#ffebd0', intensity: 2.0, distance: 6.4 } // 门口花架露台
   ];
   const nightRoomLights: NightZoneLight[] = nightZoneSpecs.map((spec) => {
-    const light = new THREE.PointLight(spec.color, 0, spec.distance, 1.45);
+    const light = new THREE.PointLight(spec.color, 0, spec.distance, 1.35);
     light.position.set(spec.x, spec.y, spec.z);
     batchedGroup.add(light);
     return { light, baseIntensity: spec.intensity };

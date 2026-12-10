@@ -1,0 +1,31 @@
+src/main.ts
+  s_aac5d21b965467::t_956e3e51ebe738 185-189,199,201,203-205,217,230-233,249,254,273-275,382,656,665,738,935,946-959,964,999,1001-1017,1023-1024,1028-1029,1036-1039,1042-1059,1078,1087,1090,1092,1094,1131-1132
+src/scene/character.ts
+  s_e0f313401e8462::t_b5428a701d7c5e 3,34-41,43,45,49,87,114,116-117,128-130,152,160-161,163,173,181,184,189,195,202,215,225,228,245,247,260-261,274,279,306-308
+src/scene/houseBuilder.ts
+  s_aac5d21b965467::t_799e6b9829543f 1393,1395-1398,1403,1405
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1ec5fdd2c58141fae9a65618af0d206824a95e479effbdc8ab5d2a4a19cd8e36",
+  "prompts": {},
+  "sessions": {
+    "s_aac5d21b965467": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b1f-847a-72b1-a7ec-4f0462934c5c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "黄家荣 <huangjiarong@rainbowcn.com>"
+    },
+    "s_e0f313401e8462": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b35-9e83-7981-837d-370ea6f86312",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "黄家荣 <huangjiarong@rainbowcn.com>"
+    }
+  }
+}

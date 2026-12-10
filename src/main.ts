@@ -42,9 +42,9 @@ async function loadHouseConfig(): Promise<HouseConfig> {
         { id: 'cocoa', name: '肉桂热可可', subtitle: '', message: '热可可好了，暖暖手吧。' }
       ],
       gifts: [
-        { id: 'living-gift', order: 1, badge: '礼物 01', title: '水豚噜噜', subtitle: '', message: '把这只噜噜送给你，希望你以后看到他，就能想起我。', clue: '', roomHint: '客厅茶几', image: './gifts/capybara-lulu.jpg' },
+        { id: 'living-gift', order: 1, badge: '礼物 01', title: '水豚噜噜', subtitle: '', message: '希望你以后看到这只噜，就能想起我', clue: '', roomHint: '客厅茶几', image: './gifts/capybara-lulu.jpg' },
         { id: 'desk-gift', order: 2, badge: '礼物 02', title: 'Dior 真我香水', subtitle: '', message: '送你真我香水，愿你每天认真做自己', clue: '', roomHint: '客卧1书桌抽屉', image: './gifts/dior-jadore.jpg' },
-        { id: 'wardrobe-gift', order: 3, badge: '礼物 03', title: '金色素圈戒指', subtitle: '', message: '一枚简单的金色素圈戒指，想一直陪在你身边。', clue: '', roomHint: '', hidden: true, image: './gifts/gold-ring.jpg' }
+        { id: 'wardrobe-gift', order: 3, badge: '礼物 03', title: '金色素圈戒指', subtitle: '', message: '虽然平淡，但很有分量', clue: '', roomHint: '', hidden: true, image: './gifts/gold-ring.jpg' }
       ],
       storybook: [
         { page: 1, chapter: '第一页', title: '阳光落进窗台', body: '想到理想的生活，其实都有你的身影。', quote: '有你在的每天都很温柔。', image: './storybook/page1.jpg' }

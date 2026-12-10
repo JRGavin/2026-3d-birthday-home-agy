@@ -380,7 +380,7 @@ export class ModalManager {
     this.root.innerHTML = `
       <div class="modal-bottom-dock">
         <div class="dark-dialogue-card" style="text-align:center;">
-          <h3 style="margin-bottom:16px;">🕯️ 许个愿吧</h3>
+          <h3 style="margin-bottom:16px;">🎂 许个愿吧</h3>
           <div style="display:flex;justify-content:center;gap:12px;">
             <button class="primary-warm-btn" id="btn-blow-candles" type="button">许下心愿，吹灭蜡烛（E）</button>
             <button class="ghost-dark-btn" id="btn-leave-cake" type="button">起身</button>

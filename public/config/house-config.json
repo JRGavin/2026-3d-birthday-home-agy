@@ -50,7 +50,7 @@
       "badge": "礼物 01",
       "title": "水豚噜噜",
       "subtitle": "",
-      "message": "把这只噜噜送给你，希望你以后看到他，就能想起我。",
+      "message": "希望你以后看到这只噜，就能想起我",
       "clue": "",
       "roomHint": "客厅茶几",
       "image": "./gifts/capybara-lulu.jpg"
@@ -72,7 +72,7 @@
       "badge": "礼物 03",
       "title": "金色素圈戒指",
       "subtitle": "",
-      "message": "一枚简单的金色素圈戒指，想一直陪在你身边。",
+      "message": "虽然平淡，但很有分量",
       "clue": "",
       "roomHint": "",
       "hidden": true,

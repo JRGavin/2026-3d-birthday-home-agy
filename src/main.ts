@@ -43,7 +43,7 @@ async function loadHouseConfig(): Promise<HouseConfig> {
       ],
       gifts: [
         { id: 'living-gift', order: 1, badge: '礼物 01', title: '水豚噜噜', subtitle: '', message: '把这只噜噜送给你，希望你以后看到他，就能想起我。', clue: '', roomHint: '客厅茶几', image: './gifts/capybara-lulu.jpg' },
-        { id: 'desk-gift', order: 2, badge: '礼物 02', title: 'Dior 真我香水', subtitle: '', message: '送给你的 Dior 真我香水，愿你每天都闪闪发光。', clue: '', roomHint: '客卧1书桌抽屉', image: './gifts/dior-jadore.jpg' },
+        { id: 'desk-gift', order: 2, badge: '礼物 02', title: 'Dior 真我香水', subtitle: '', message: '送你真我香水，愿你每天认真做自己', clue: '', roomHint: '客卧1书桌抽屉', image: './gifts/dior-jadore.jpg' },
         { id: 'wardrobe-gift', order: 3, badge: '礼物 03', title: '金色素圈戒指', subtitle: '', message: '一枚简单的金色素圈戒指，想一直陪在你身边。', clue: '', roomHint: '', hidden: true, image: './gifts/gold-ring.jpg' }
       ],
       storybook: [
@@ -155,6 +155,7 @@ async function bootstrap(): Promise<void> {
   const config = await loadHouseConfig();
   const audio = new CozyAudioManager();
   const modals = new ModalManager(modalRoot);
+  modals.preloadImages(config.gifts.map((g) => g.image ?? ''));
 
   const state: AppState = {
     started: false,
@@ -316,9 +317,9 @@ async function bootstrap(): Promise<void> {
     logger.info('Bed', `角色已从主卧大床起身至过道 (${character.root.position.x.toFixed(2)}, ${character.root.position.z.toFixed(2)})`);
   };
 
-  /** 抽屉拉开特写聚焦状态（用于客卧1首次礼盒抽屉与主卧私房钱抽屉，避免人物遮挡视野） */
-  let drawerInspect: 'desk' | 'nightstand' | null = null;
-  const enterDrawerInspect = (kind: 'desk' | 'nightstand', position: THREE.Vector3, lookAt: THREE.Vector3): void => {
+  /** 抽屉拉开特写聚焦状态（用于客卧1首次礼盒抽屉、主卧私房钱抽屉与阳台棒棒糖抽屉，避免人物遮挡视野） */
+  let drawerInspect: 'desk' | 'nightstand' | 'balcony' | null = null;
+  const enterDrawerInspect = (kind: 'desk' | 'nightstand' | 'balcony', position: THREE.Vector3, lookAt: THREE.Vector3): void => {
     drawerInspect = kind;
     movement.clearInputs();
     character.root.visible = false;
@@ -683,6 +684,10 @@ async function bootstrap(): Promise<void> {
         if (!state.balconyDrawerOpen) {
           state.balconyDrawerOpen = true;
           audio.playDrawer(true);
+          if (state.lollipopStage !== 'eaten') {
+            // 拉开抽屉发现棒棒糖时切至无遮挡俯拍特写，避免人物遮挡抽屉内部
+            enterDrawerInspect('balcony', new THREE.Vector3(-2.12, 1.24, -4.48), new THREE.Vector3(-1.56, 0.55, -4.68));
+          }
           if (state.lollipopStage === 'wrapped') {
             hud.showToast('发现一根草莓棒棒糖！');
           } else if (state.lollipopStage === 'unwrapped') {
@@ -703,6 +708,7 @@ async function bootstrap(): Promise<void> {
           state.lollipopStage = 'eaten';
           props.lollipopCandy.visible = false;
           character.setMouthLollipop(createMouthLollipopMesh());
+          exitDrawerInspect();
           markShadowDirty();
           audio.playGiftChime();
           particles.spawnGiftSparkles(new THREE.Vector3(-1.52, 0.66, -4.68));
@@ -711,6 +717,9 @@ async function bootstrap(): Promise<void> {
         }
         state.balconyDrawerOpen = false;
         audio.playDrawer(false);
+        if (drawerInspect === 'balcony') {
+          exitDrawerInspect();
+        }
       }
     },
     {

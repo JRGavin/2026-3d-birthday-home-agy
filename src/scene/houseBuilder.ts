@@ -1226,36 +1226,38 @@ export function buildHouseScene(): HouseBuildResult {
   group.add(fullWallTvCab);
   addBoxCollider(colliders, 'living-tv-wall-cab', -4.29, -2.5, 0.44, 2.56);
 
-  // 餐厅西侧整墙延长通顶原木 + 奶白开放格餐边柜（满墙铺满 z ∈ [+0.30, +2.70]，原地面绿植移上台面）
+  // 餐厅西侧整墙延长通顶原木 + 奶白开放格餐边柜（柜体各构件与两侧墙体、地板严格留缝避让，彻底消除角落共面闪烁）
   const sideboard = new THREE.Group();
-  sideboard.position.set(-4.28, 0, 1.5);
-  const sbLen = 2.4;
-  const sbLower = new THREE.Mesh(new RoundedBoxGeometry(0.4, 0.82, sbLen, 2, 0.015), palette.whiteMat);
-  sbLower.position.y = 0.41;
+  sideboard.position.set(-4.265, 0, 1.5);
+  const sbLen = 2.35;
+  const sbSideThick = 0.044;
+  const sbInnerLen = sbLen - sbSideThick * 2 - 0.004;
+  const sbLower = new THREE.Mesh(new RoundedBoxGeometry(0.386, 0.814, sbInnerLen, 2, 0.015), palette.whiteMat);
+  sbLower.position.set(-0.002, 0.41, 0);
   sbLower.castShadow = true;
-  const sbCounter = new THREE.Mesh(new RoundedBoxGeometry(0.44, 0.045, sbLen + 0.02, 2, 0.012), palette.oakMat);
-  sbCounter.position.y = 0.84;
-  const sbBackWood = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.54, sbLen), palette.oakMat);
-  sbBackWood.position.set(-0.18, 1.62, 0);
-  const sbUpper = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.78, sbLen, 2, 0.015), palette.oakMat);
-  sbUpper.position.set(-0.02, 2.0, 0);
-  const sbSideL = new THREE.Mesh(new THREE.BoxGeometry(0.4, 2.38, 0.045), palette.oakMat);
-  sbSideL.position.set(0, 1.19, -sbLen / 2 + 0.022);
+  const sbCounter = new THREE.Mesh(new RoundedBoxGeometry(0.418, 0.044, sbInnerLen, 2, 0.012), palette.oakMat);
+  sbCounter.position.set(0.015, 0.84, 0);
+  const sbBackWood = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.748, sbInnerLen), palette.oakMat);
+  sbBackWood.position.set(-0.176, 1.238, 0);
+  const sbUpper = new THREE.Mesh(new RoundedBoxGeometry(0.354, 0.766, sbInnerLen, 2, 0.015), palette.oakMat);
+  sbUpper.position.set(-0.018, 1.998, 0);
+  const sbSideL = new THREE.Mesh(new THREE.BoxGeometry(0.4, 2.374, sbSideThick), palette.oakMat);
+  sbSideL.position.set(0, 1.193, -sbLen / 2 + sbSideThick / 2);
   const sbSideR = sbSideL.clone();
-  sbSideR.position.z = sbLen / 2 - 0.022;
+  sbSideR.position.z = sbLen / 2 - sbSideThick / 2;
   sideboard.add(sbLower, sbCounter, sbBackWood, sbUpper, sbSideL, sbSideR);
-  [-0.94, -0.47, 0, 0.47, 0.94].forEach((dz) => {
-    const lowDoor = createShakerDoor(0.45, 0.72, 0.026, palette.creamMat, palette.whiteMat, palette.brassMat, 'top-h');
+  [-0.9, -0.45, 0, 0.45, 0.9].forEach((dz) => {
+    const lowDoor = createShakerDoor(0.435, 0.72, 0.026, palette.creamMat, palette.whiteMat, palette.brassMat, 'top-h');
     lowDoor.rotation.y = Math.PI / 2;
-    lowDoor.position.set(0.205, 0.41, dz);
-    const upDoor = createShakerDoor(0.45, 0.7, 0.026, palette.whiteMat, palette.creamMat, palette.brassMat, 'bottom-h');
+    lowDoor.position.set(0.206, 0.41, dz);
+    const upDoor = createShakerDoor(0.435, 0.7, 0.026, palette.whiteMat, palette.creamMat, palette.brassMat, 'bottom-h');
     upDoor.rotation.y = Math.PI / 2;
-    upDoor.position.set(0.165, 2.0, dz);
+    upDoor.position.set(0.174, 1.998, dz);
     sideboard.add(lowDoor, upDoor);
   });
   // 原餐柜旁绿植移至餐边柜开放台面北端，搭配酒瓶小摆件
   const sideboardPlant = createOrganicPlant(0.62, palette, false, true);
-  sideboardPlant.position.set(0.02, 0.865, -0.88);
+  sideboardPlant.position.set(0.02, 0.865, -0.84);
   sideboard.add(sideboardPlant);
   [-0.28, -0.1, 0.56].forEach((bz, idx) => {
     const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.22, 8), idx === 1 ? palette.sageMat : palette.terracottaMat);
@@ -1263,7 +1265,7 @@ export function buildHouseScene(): HouseBuildResult {
     sideboard.add(bottle);
   });
   group.add(sideboard);
-  addBoxCollider(colliders, 'dining-sideboard', -4.28, 1.5, 0.46, sbLen);
+  addBoxCollider(colliders, 'dining-sideboard', -4.265, 1.5, 0.46, sbLen);
 
   // 墙面温馨挂画（客厅沙发背景墙、过道端景与主卧床头）
   const addWallArt = (x: number, y: number, z: number, rotY: number, w: number, h: number, theme: 'sunset-cat' | 'botanical' | 'warm-hills'): void => {

@@ -4,11 +4,30 @@ import { escapeHtml } from './hud';
 /** 弹窗管理器，负责全部沉浸式互动卡片与双页绘本视图的挂载、键盘快捷键及关闭 */
 export class ModalManager {
   private readonly root: HTMLElement;
+  private readonly preloadedImages = new Map<string, HTMLImageElement>();
   private onCloseCallback: (() => void) | null = null;
   private keyHandler: ((e: KeyboardEvent) => void) | null = null;
 
   constructor(root: HTMLElement) {
     this.root = root;
+  }
+
+  /** 预加载并提前解码礼物图片位图至内存，确保打开礼物弹窗瞬间 0 延迟秒出 */
+  public preloadImages(urls: string[]): void {
+    for (const rawUrl of urls) {
+      const url = rawUrl.trim();
+      if (!url || this.preloadedImages.has(url)) {
+        continue;
+      }
+      const img = new Image();
+      img.decoding = 'sync';
+      img.loading = 'eager';
+      img.src = url;
+      this.preloadedImages.set(url, img);
+      if (typeof img.decode === 'function') {
+        void img.decode().catch(() => undefined);
+      }
+    }
   }
 
   /** 判断当前是否有打开中的模态框 */
@@ -211,13 +230,11 @@ export class ModalManager {
     });
   }
 
-  /** 打开礼物惊喜揭晓弹窗（副标题与线索为空时自动隐藏，保持卡片纯粹干净） */
+  /** 打开礼物惊喜揭晓弹窗（复用已预解码图片节点秒出，副标题与线索为空时自动隐藏） */
   public openGiftReveal(gift: GiftConfig, foundCount: number, onClose: () => void): void {
     this.prepareModal(onClose);
     const subtitleHtml = gift.subtitle && gift.subtitle.trim() ? `<div class="gift-subtitle">${escapeHtml(gift.subtitle)}</div>` : '';
-    const giftImageHtml = gift.image
-      ? `<div class="gift-photo-wrap"><img src="${escapeHtml(gift.image)}" alt="${escapeHtml(gift.title)}" /></div>`
-      : '';
+    const giftImageHtml = gift.image ? `<div class="gift-photo-wrap" id="gift-photo-wrap"></div>` : '';
     const clueHtml = gift.clue && gift.clue.trim() ? `<div class="gift-clue-box">${escapeHtml(gift.clue)}</div>` : '';
     this.root.innerHTML = `
       <div class="modal-backdrop" id="modal-backdrop">
@@ -234,6 +251,23 @@ export class ModalManager {
         </div>
       </div>
     `;
+    if (gift.image) {
+      const photoWrap = this.root.querySelector<HTMLElement>('#gift-photo-wrap');
+      if (photoWrap) {
+        const cached = this.preloadedImages.get(gift.image.trim());
+        if (cached && cached.complete && cached.naturalWidth > 0) {
+          cached.alt = gift.title;
+          photoWrap.appendChild(cached);
+        } else {
+          const fallbackImg = document.createElement('img');
+          fallbackImg.decoding = 'sync';
+          fallbackImg.loading = 'eager';
+          fallbackImg.src = gift.image;
+          fallbackImg.alt = gift.title;
+          photoWrap.appendChild(fallbackImg);
+        }
+      }
+    }
     this.root.querySelector('#modal-backdrop')!.addEventListener('click', (e) => {
       if (e.target === e.currentTarget) this.close();
     });

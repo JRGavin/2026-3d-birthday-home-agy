@@ -411,7 +411,7 @@ export class ModalManager {
           <h2>${escapeHtml(config.finale.title)}</h2>
           ${subtitleHtml}
           <p class="gift-message">${escapeHtml(config.finale.letter)}</p>
-          <div class="gift-clue-box">✨ ${escapeHtml(config.finale.wishLine)}<br/>—— ${escapeHtml(config.senderName)} 写给 ${escapeHtml(config.partnerName)}</div>
+          <div class="gift-clue-box"><div>✨ ${escapeHtml(config.finale.wishLine)}</div><div style="text-align:right;margin-top:6px;">—— ${escapeHtml(config.senderName)} 写给 ${escapeHtml(config.partnerName)}</div></div>
           <div style="display:flex;justify-content:flex-end;">
             <button class="primary-warm-btn" id="finale-close" type="button">继续逛逛</button>
           </div>

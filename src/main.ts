@@ -52,7 +52,7 @@ async function loadHouseConfig(): Promise<HouseConfig> {
       finale: {
         title: '生日快乐',
         subtitle: '',
-        letter: '谢谢你来到我的生活里。这间小屋里的 3 份礼物是我准备的小小心意，愿往后的每一天都由我陪着你。',
+        letter: '这间小屋里的 3 份礼物是我准备的小小心意，愿往后的每一天都由我陪着你。',
         wishLine: '愿你永远自由、明朗、被深深爱着。'
       }
     };

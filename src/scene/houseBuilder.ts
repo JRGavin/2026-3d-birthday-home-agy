@@ -1388,20 +1388,17 @@ export function buildHouseScene(): HouseBuildResult {
   batchedGroup.add(daySkyDome, nightSkyDome);
 
   // =========================================================================
-  // 10. 夜晚模式全屋各分区默认暖光照明（精简为 7 组宽覆盖暖光源，兼顾全屋明亮与 WebGL 显卡兼容性）
+  // 10. 夜晚模式全屋默认暖光照明（3 组宽覆盖分区暖光 + 柔光环境提升，兼顾全屋明亮与极致帧率）
   // =========================================================================
   const nightZoneSpecs: Array<{ x: number; y: number; z: number; color: string; intensity: number; distance: number }> = [
-    { x: -5.65, y: 2.52, z: -2.25, color: '#fff0d8', intensity: 1.55, distance: 9.6 }, // 厨房 + 玄关 + 阳台西侧
-    { x: -2.68, y: 2.52, z: -2.15, color: '#ffecd1', intensity: 1.65, distance: 10.6 }, // 客厅 + 阳台东侧
-    { x: -2.05, y: 2.52, z: 2.05, color: '#ffecd0', intensity: 1.55, distance: 8.8 }, // 餐厅 + 公共卫生间
-    { x: 1.22, y: 2.52, z: -2.02, color: '#ffedd2', intensity: 1.55, distance: 9.6 }, // 客卧 2 + 过道 + 主卫
-    { x: 1.62, y: 2.52, z: 2.25, color: '#ffe9ca', intensity: 1.55, distance: 8.8 }, // 客卧 1 + 过道南侧
-    { x: 4.82, y: 2.52, z: 1.24, color: '#ffe8c6', intensity: 1.6, distance: 8.8 }, // 温馨主卧
-    { x: -8.05, y: 2.15, z: -1.05, color: '#ffdfa8', intensity: 1.5, distance: 7.6 } // 门口花架露台
+    { x: -5.85, y: 2.55, z: -2.05, color: '#fff0d8', intensity: 1.75, distance: 13.5 }, // 厨房 + 门口花架 + 玄关 + 阳台西侧
+    { x: 0.45, y: 2.55, z: 0.35, color: '#ffecd0', intensity: 1.85, distance: 14.5 }, // 客餐厅 + 公卫 + 客卧1/2 + 主卫 + 过道
+    { x: 4.95, y: 2.55, z: 1.24, color: '#ffe8c6', intensity: 1.75, distance: 11.5 } // 温馨主卧
   ];
   const nightRoomLights: NightZoneLight[] = nightZoneSpecs.map((spec) => {
-    const light = new THREE.PointLight(spec.color, 0, spec.distance, 1.25);
+    const light = new THREE.PointLight(spec.color, 0, spec.distance, 1.0);
     light.position.set(spec.x, spec.y, spec.z);
+    light.visible = false;
     batchedGroup.add(light);
     return { light, baseIntensity: spec.intensity };
   });

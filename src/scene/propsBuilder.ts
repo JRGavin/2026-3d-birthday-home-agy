@@ -5,7 +5,7 @@ import { batchLocalPivot, batchStaticMeshes } from './batching';
 import {
   createBanknote50Texture,
   createFabricTexture,
-  createFridgeMagnetTexture,
+  createFridgeMagnetsAtlasTexture,
   createTvScreenTexture,
   type FridgeMagnetCityId
 } from './textures';
@@ -20,11 +20,12 @@ const sharedMiniPotMat = new THREE.MeshLambertMaterial({ color: '#d8cab8' });
 const sharedMiniFlowerMat = new THREE.MeshLambertMaterial({ color: '#e99882' });
 const sharedPleatMat = new THREE.MeshLambertMaterial({ color: '#efe5d4' });
 
-/** 卫生间淋浴出水动画节点句柄 */
+/** 卫生间淋浴出水动画节点句柄（InstancedMesh 合批水柱降低 Draw Calls） */
 export interface ShowerWaterRig {
   root: THREE.Group;
   streamsGroup: THREE.Group;
-  droplets: Array<{ mesh: THREE.Mesh; phase: number; speed: number }>;
+  dropletInstanced: THREE.InstancedMesh;
+  dropletSpecs: Array<{ x: number; z: number; phase: number; speed: number }>;
   ripples: THREE.Mesh[];
 }
 
@@ -60,7 +61,6 @@ export interface PropsBuildResult {
     livingLight: THREE.PointLight;
     livingShadeMat: THREE.MeshStandardMaterial;
     bedsideLight: THREE.PointLight;
-    bedsideWallSpot: THREE.SpotLight;
     bedsideShadeMat: THREE.MeshStandardMaterial;
     bedsideWallGlowMat: THREE.MeshStandardMaterial;
     bedsideWallBeamMat: THREE.MeshBasicMaterial;
@@ -105,16 +105,21 @@ export interface PropsBuildResult {
   };
 }
 
-/** 每帧更新淋浴水流下落水柱与地面涟漪动画 */
+const showerDummyMat = new THREE.Matrix4();
+
+/** 每帧更新淋浴水流下落水柱（单 InstancedMesh 批渲染）与地面涟漪动画 */
 export function updateShowerWaterRig(rig: ShowerWaterRig, active: boolean, dt: number, elapsedSec: number): void {
   rig.streamsGroup.visible = active;
   if (!active) {
     return;
   }
-  for (const drop of rig.droplets) {
+  rig.dropletSpecs.forEach((drop, idx) => {
     drop.phase = (drop.phase + dt * drop.speed) % 1;
-    drop.mesh.position.y = 1.94 - drop.phase * 1.88;
-  }
+    const y = 1.94 - drop.phase * 1.88;
+    showerDummyMat.makeTranslation(drop.x, y, drop.z);
+    rig.dropletInstanced.setMatrixAt(idx, showerDummyMat);
+  });
+  rig.dropletInstanced.instanceMatrix.needsUpdate = true;
   rig.ripples.forEach((ring, idx) => {
     const t = (elapsedSec * 1.6 + idx * 0.5) % 1;
     const scale = 0.55 + t * 1.35;
@@ -347,10 +352,11 @@ function createDiorPerfumeGiftMesh(): { root: THREE.Group; lidPivot: THREE.Group
     perfumePivot.add(collarRing);
   });
 
-  // 顶部透明水晶圆球瓶盖
+  // 顶部透明水晶圆球瓶盖，并合批香水瓶不透明金属件降低绘制调用
   const crystalOrb = new THREE.Mesh(new THREE.SphereGeometry(0.02, 14, 12), crystalCapMat);
   crystalOrb.position.y = 0.202;
   perfumePivot.add(crystalOrb);
+  batchLocalPivot(perfumePivot);
   root.add(perfumePivot);
 
   // 3. 白金丝带蝴蝶结铰链盒盖
@@ -1052,25 +1058,26 @@ export function buildInteractiveProps(): PropsBuildResult {
 
   batchLocalPivot(bedsideLamp);
 
-  // 合批后挂接右床头吊灯光源与左壁挂灯垂直向下聚光灯 + 柔光光束锥
-  const bedsideLight = new THREE.PointLight('#ffce89', 0.9, 6.2, 1.5);
-  bedsideLight.position.set(-0.18, 1.4, 1.18);
-
-  const bedsideWallSpot = new THREE.SpotLight('#ffd290', 1.65, 3.6, Math.PI / 4.2, 0.68, 1.4);
-  bedsideWallSpot.position.set(0.27, 1.37, -1.18);
-  bedsideWallSpot.target.position.set(0.27, 0.52, -1.18);
+  // 合批后挂接床头共用柔光光源与左壁挂灯垂直向下光束锥 + 桌面暖光光斑（避免全局编译 SpotLight 着色器分支拖慢帧率）
+  const bedsideLight = new THREE.PointLight('#ffce89', 0.95, 7.6, 1.4);
+  bedsideLight.position.set(-0.24, 1.4, 0);
 
   const bedsideWallBeamMat = new THREE.MeshBasicMaterial({
     color: '#ffe1a8',
     transparent: true,
-    opacity: 0.14,
+    opacity: 0.16,
     depthWrite: false,
     side: THREE.DoubleSide
   });
-  const wallBeamCone = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.84, 18, 1, true), bedsideWallBeamMat);
+  const wallBeamCone = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.84, 16, 1, true), bedsideWallBeamMat);
   wallBeamCone.position.set(0.27, 0.95, -1.18);
+  const wallPoolDisc = new THREE.Mesh(new THREE.CircleGeometry(0.21, 16), bedsideWallBeamMat);
+  wallPoolDisc.rotation.x = -Math.PI / 2;
+  wallPoolDisc.position.set(0.18, 0.554, -1.18);
 
-  bedsideLamp.add(bedsideLight, bedsideWallSpot, bedsideWallSpot.target, wallBeamCone);
+  bedsideLamp.add(bedsideLight, wallBeamCone, wallPoolDisc);
+  bedsideLamp.matrixAutoUpdate = false;
+  bedsideLamp.updateMatrix();
   group.add(bedsideLamp);
   addCol('nightstand-north', 6.14, 0.06, 0.5, 0.52);
   addCol('nightstand-south', 6.14, 2.42, 0.5, 0.52);
@@ -1219,17 +1226,22 @@ export function buildInteractiveProps(): PropsBuildResult {
 
     const streamsGroup = new THREE.Group();
     streamsGroup.visible = false;
+    const dropCount = 20;
     const dropMat = new THREE.MeshBasicMaterial({ color: '#baeaff', transparent: true, opacity: 0.72, depthWrite: false });
     const dropGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 0.14, 5);
-    const droplets: Array<{ mesh: THREE.Mesh; phase: number; speed: number }> = [];
-    for (let i = 0; i < 20; i += 1) {
-      const ang = (i / 20) * Math.PI * 2 + (i % 3) * 0.25;
+    const dropletInstanced = new THREE.InstancedMesh(dropGeo, dropMat, dropCount);
+    const dropletSpecs: Array<{ x: number; z: number; phase: number; speed: number }> = [];
+    for (let i = 0; i < dropCount; i += 1) {
+      const ang = (i / dropCount) * Math.PI * 2 + (i % 3) * 0.25;
       const rad = (i % 4) * 0.028 + 0.015;
-      const drop = new THREE.Mesh(dropGeo, dropMat);
-      drop.position.set(Math.cos(ang) * rad, 1.2, Math.sin(ang) * rad);
-      streamsGroup.add(drop);
-      droplets.push({ mesh: drop, phase: (i * 0.17) % 1, speed: 1.55 + (i % 3) * 0.22 });
+      const dx = Math.cos(ang) * rad;
+      const dz = Math.sin(ang) * rad;
+      dropletSpecs.push({ x: dx, z: dz, phase: (i * 0.17) % 1, speed: 1.55 + (i % 3) * 0.22 });
+      showerDummyMat.makeTranslation(dx, 1.2, dz);
+      dropletInstanced.setMatrixAt(i, showerDummyMat);
     }
+    dropletInstanced.instanceMatrix.needsUpdate = true;
+    streamsGroup.add(dropletInstanced);
     const mistCone = new THREE.Mesh(
       new THREE.CylinderGeometry(0.095, 0.21, 1.94, 14, 1, true),
       new THREE.MeshBasicMaterial({ color: '#d7f3ff', transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide })
@@ -1251,7 +1263,7 @@ export function buildInteractiveProps(): PropsBuildResult {
 
     sRoot.add(streamsGroup);
     group.add(sRoot);
-    return { root: sRoot, streamsGroup, droplets, ripples };
+    return { root: sRoot, streamsGroup, dropletInstanced, dropletSpecs, ripples };
   };
   const guestShowerRig = createShowerWaterRig(-1.17, 2.98);
   const masterShowerRig = createShowerWaterRig(2.53, -2.74);
@@ -1352,6 +1364,7 @@ export function buildInteractiveProps(): PropsBuildResult {
   candySwirlInner.rotation.x = Math.PI / 2;
   candySwirlInner.position.set(0.04, 0.012, 0);
   lollipopCandy.add(candyStick, candyDisc, candySwirlOuter, candySwirlInner);
+  batchLocalPivot(lollipopCandy);
 
   // 透明脆感棒棒糖糖衣（含两侧扎口小耳朵与金色扎丝）
   const lollipopWrapper = new THREE.Group();
@@ -1376,6 +1389,7 @@ export function buildInteractiveProps(): PropsBuildResult {
   wrapTie.rotation.y = Math.PI / 2;
   wrapTie.position.set(-0.016, 0.002, 0);
   lollipopWrapper.add(wrapShell, wrapTailL, wrapTailR, wrapTie);
+  batchLocalPivot(lollipopWrapper);
 
   lollipopRoot.add(lollipopCandy, lollipopWrapper);
   balconyDrawerPivot.add(lollipopRoot);
@@ -1506,7 +1520,7 @@ export function buildInteractiveProps(): PropsBuildResult {
   coffeeMachine.add(cmStatic, coffeeMugOnTray);
   group.add(coffeeMachine);
 
-  // 10b. 厨房双开门冰箱上的 9 枚环球旅行城市冰箱贴（东京、京都、香港、桂林、阳朔、大理、丽江、曼谷、普吉岛）
+  // 10b. 厨房双开门冰箱上的 9 枚环球旅行城市冰箱贴（单张 3×3 高清合图 + 合批，仅占 2 次 Draw Call）
   const fridgeMagnets = new THREE.Group();
   fridgeMagnets.position.set(-5.295, 0, -1.61);
   fridgeMagnets.rotation.y = -Math.PI / 2;
@@ -1522,20 +1536,29 @@ export function buildInteractiveProps(): PropsBuildResult {
     { city: 'phuket', x: 0.135, y: 0.998, tilt: 0.05 }
   ];
   const magnetBodyMat = new THREE.MeshLambertMaterial({ color: '#fffdf7' });
-  magnetCities.forEach(({ city, x, y, tilt }) => {
+  const magnetAtlasTex = createFridgeMagnetsAtlasTexture(magnetCities.map((m) => m.city));
+  const magnetFaceMat = new THREE.MeshLambertMaterial({
+    map: magnetAtlasTex,
+    emissive: '#ffffff',
+    emissiveMap: magnetAtlasTex,
+    emissiveIntensity: 0.24
+  });
+  magnetCities.forEach(({ x, y, tilt }, idx) => {
     const tile = new THREE.Group();
     tile.position.set(x, y, 0.005);
     tile.rotation.z = tilt;
     const plaque = new THREE.Mesh(new RoundedBoxGeometry(0.134, 0.146, 0.011, 2, 0.004), magnetBodyMat);
-    const tex = createFridgeMagnetTexture(city);
-    const faceMat = new THREE.MeshStandardMaterial({
-      map: tex,
-      emissive: '#ffffff',
-      emissiveMap: tex,
-      emissiveIntensity: 0.24,
-      roughness: 0.34
-    });
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.126, 0.138), faceMat);
+    const faceGeo = new THREE.PlaneGeometry(0.126, 0.138);
+    const col = idx % 3;
+    const row = Math.floor(idx / 3);
+    const u0 = col / 3;
+    const v0 = 1 - (row + 1) / 3;
+    const uvAttr = faceGeo.attributes.uv;
+    for (let k = 0; k < uvAttr.count; k += 1) {
+      uvAttr.setXY(k, u0 + uvAttr.getX(k) / 3, v0 + uvAttr.getY(k) / 3);
+    }
+    uvAttr.needsUpdate = true;
+    const face = new THREE.Mesh(faceGeo, magnetFaceMat);
     face.position.z = 0.0062;
     tile.add(plaque, face);
     fridgeMagnets.add(tile);
@@ -1547,6 +1570,9 @@ export function buildInteractiveProps(): PropsBuildResult {
   );
   magnetHitPlane.position.set(-0.025, 1.205, 0.002);
   fridgeMagnets.add(magnetHitPlane);
+  batchLocalPivot(fridgeMagnets);
+  fridgeMagnets.matrixAutoUpdate = false;
+  fridgeMagnets.updateMatrix();
   group.add(fridgeMagnets);
 
   // 11. 餐厅橡木长餐桌、南北四把软垫餐椅（呼应酷家乐平面图）与 5 支蜡烛生日蛋糕（-2.90, 0, 1.68）
@@ -1712,7 +1738,6 @@ export function buildInteractiveProps(): PropsBuildResult {
       livingLight: livingLampLight,
       livingShadeMat,
       bedsideLight,
-      bedsideWallSpot,
       bedsideShadeMat,
       bedsideWallGlowMat,
       bedsideWallBeamMat

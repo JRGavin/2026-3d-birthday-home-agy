@@ -893,6 +893,25 @@ export function createFridgeMagnetTexture(city: FridgeMagnetCityId): THREE.Canva
   return makeCanvasTexture(canvas, 1, 1, true);
 }
 
+/** 将 9 个旅行城市冰箱贴打包为单张 768×768 的 3×3 高清合图（每枚仍保持 256×256 清晰度，仅占 1 次 Draw Call） */
+export function createFridgeMagnetsAtlasTexture(cities: FridgeMagnetCityId[]): THREE.CanvasTexture {
+  const atlas = document.createElement('canvas');
+  atlas.width = 768;
+  atlas.height = 768;
+  const ctx = atlas.getContext('2d')!;
+  ctx.fillStyle = '#fffdf8';
+  ctx.fillRect(0, 0, 768, 768);
+
+  cities.slice(0, 9).forEach((city, idx) => {
+    const singleTex = createFridgeMagnetTexture(city);
+    const col = idx % 3;
+    const row = Math.floor(idx / 3);
+    ctx.drawImage(singleTex.image as HTMLCanvasElement, col * 256, row * 256, 256, 256);
+    singleTex.dispose();
+  });
+  return makeCanvasTexture(atlas, 1, 1, true);
+}
+
 /** 生成主卧左床头柜抽屉里藏着的经典翠绿色 50 元私房钱纸币贴图 */
 export function createBanknote50Texture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');

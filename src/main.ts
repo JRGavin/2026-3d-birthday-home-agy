@@ -118,6 +118,25 @@ function createSafeWebGLRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer
   return null;
 }
 
+/** 探测当前 WebGL 渲染器是否处于软件光栅回退模式（如 Chrome SwiftShader / WARP / Basic Render Driver） */
+function detectSoftwareRenderer(renderer: THREE.WebGLRenderer): { isSoftware: boolean; rendererName: string } {
+  try {
+    const gl = renderer.getContext();
+    const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+    const rawName = debugInfo ? String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) ?? '') : String(gl.getParameter(gl.RENDERER) ?? '');
+    const lower = rawName.toLowerCase();
+    const isSoftware =
+      lower.includes('swiftshader') ||
+      lower.includes('llvmpipe') ||
+      lower.includes('software') ||
+      lower.includes('basic render') ||
+      lower.includes('warp');
+    return { isSoftware, rendererName: rawName || 'unknown' };
+  } catch {
+    return { isSoftware: false, rendererName: 'unknown' };
+  }
+}
+
 /** 当浏览器彻底禁用 GPU 硬件加速/WebGL 时，展示清晰友好的排查引导卡片而非白屏 */
 function renderWebGLFallbackCard(modalRoot: HTMLElement): void {
   modalRoot.innerHTML = `
@@ -182,11 +201,16 @@ async function bootstrap(): Promise<void> {
     modalOpen: false
   };
 
-  // 1. 渲染器与场景光影设置（多级兼容创建 + 动态限制 DPR + 上下文丢失恢复）
+  // 1. 渲染器与场景光影设置（智能探测软件渲染模式 + 动态限制像素总量，保障 Chrome 也能流畅丝滑）
+  let smoothPerfMode = false;
   const computeSafePixelRatio = (): number => {
     const area = Math.max(1, window.innerWidth * window.innerHeight);
-    const areaCap = Math.sqrt(2_100_000 / area);
-    return Math.min(window.devicePixelRatio || 1, Math.max(1, Math.min(1.35, areaCap)));
+    if (smoothPerfMode) {
+      const softCap = Math.sqrt(860_000 / area);
+      return Math.min(window.devicePixelRatio || 1, Math.max(0.72, Math.min(0.95, softCap)));
+    }
+    const areaCap = Math.sqrt(1_650_000 / area);
+    return Math.min(window.devicePixelRatio || 1, Math.max(1, Math.min(1.25, areaCap)));
   };
 
   const renderer = createSafeWebGLRenderer(canvas);
@@ -195,9 +219,13 @@ async function bootstrap(): Promise<void> {
     renderWebGLFallbackCard(modalRoot);
     return;
   }
+  const gpuProbe = detectSoftwareRenderer(renderer);
+  smoothPerfMode = gpuProbe.isSoftware;
+  logger.info('WebGL', `当前 GPU 渲染器: ${gpuProbe.rendererName}（流畅降载模式=${smoothPerfMode}）`);
+
   renderer.setPixelRatio(computeSafePixelRatio());
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !smoothPerfMode;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
@@ -222,22 +250,26 @@ async function bootstrap(): Promise<void> {
   const sceneFog = new THREE.Fog(dayBg.clone(), 28, 86);
   scene.fog = sceneFog;
 
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  pmrem.dispose();
-  scene.environmentIntensity = 0.44;
+  let envTexture: THREE.Texture | null = null;
+  if (!smoothPerfMode) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTexture;
+    pmrem.dispose();
+    scene.environmentIntensity = 0.44;
+  }
 
   // 提高近裁剪面至 0.25 显著增强深度缓冲精度，扩展远裁剪面至 180 完整包裹天空穹顶
   const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.25, 180);
   const cameraController = new CameraController(camera, canvas);
 
   // 环境光采用高明度纯净暖白地面反射色，让奶白色墙面通透洁白、彻底去除偏灰感
-  const hemiLight = new THREE.HemisphereLight('#ffffff', '#f5efe6', 1.38);
+  const hemiLight = new THREE.HemisphereLight('#ffffff', '#f5efe6', smoothPerfMode ? 1.52 : 1.38);
   scene.add(hemiLight);
 
   const sunLight = new THREE.DirectionalLight('#fff2db', 1.78);
   sunLight.position.set(-9.5, 14.5, 10.5);
-  sunLight.castShadow = true;
+  sunLight.castShadow = !smoothPerfMode;
   sunLight.shadow.mapSize.set(1024, 1024);
   sunLight.shadow.camera.near = 4;
   sunLight.shadow.camera.far = 34;
@@ -255,6 +287,31 @@ async function bootstrap(): Promise<void> {
   const character = new ChibiCharacter();
   character.root.position.set(-7.95, 0, -0.49);
   character.root.rotation.y = Math.PI / 2;
+
+  // 软件渲染/流畅模式关闭实时阴影时，启用轻柔地面接触阴影圆盘保持立体脚感
+  const contactShadow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.24, 16),
+    new THREE.MeshBasicMaterial({ color: '#3b3026', transparent: true, opacity: 0.22, depthWrite: false })
+  );
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.y = 0.012;
+  contactShadow.visible = smoothPerfMode;
+  character.root.add(contactShadow);
+
+  /** 当检测到持续低帧率（如 Chrome 软件光栅回退）时自动切入流畅模式，关闭重阴影与高 DPR */
+  const enableSmoothPerfMode = (reason: string): void => {
+    if (smoothPerfMode) {
+      return;
+    }
+    smoothPerfMode = true;
+    renderer.shadowMap.enabled = false;
+    sunLight.castShadow = false;
+    scene.environment = null;
+    contactShadow.visible = true;
+    renderer.setPixelRatio(computeSafePixelRatio());
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    logger.warn('Perf', `已自动切换流畅性能模式（原因：${reason}）`);
+  };
 
   const particles = new CozyParticleSystem();
   scene.add(house.group, props.group, character.root, particles.group);
@@ -1002,15 +1059,20 @@ async function bootstrap(): Promise<void> {
       house.nightSkyMat.opacity = 1 - dayBlend;
       const candleEnvRatio = state.candlelightMode ? 0.28 : 1;
       const nightFactor = 1 - dayBlend;
+      const hemiDayBase = smoothPerfMode ? 1.52 : 1.38;
       sunLight.intensity = THREE.MathUtils.lerp(0.28, 1.78, dayBlend) * candleEnvRatio;
-      hemiLight.intensity = THREE.MathUtils.lerp(0.62, 1.38, dayBlend) * (state.candlelightMode ? 0.32 : 1);
-      house.wallMat.emissiveIntensity = THREE.MathUtils.lerp(0.11, 0.42, dayBlend) * (state.candlelightMode ? 0.2 : 1);
-      house.wallCapMat.emissiveIntensity = THREE.MathUtils.lerp(0.09, 0.46, dayBlend) * (state.candlelightMode ? 0.2 : 1);
-      scene.environmentIntensity = THREE.MathUtils.lerp(0.26, 0.46, dayBlend) * (state.candlelightMode ? 0.35 : 1);
+      hemiLight.intensity = THREE.MathUtils.lerp(0.76, hemiDayBase, dayBlend) * (state.candlelightMode ? 0.3 : 1);
+      house.wallMat.emissiveIntensity = THREE.MathUtils.lerp(0.15, 0.42, dayBlend) * (state.candlelightMode ? 0.18 : 1);
+      house.wallCapMat.emissiveIntensity = THREE.MathUtils.lerp(0.13, 0.46, dayBlend) * (state.candlelightMode ? 0.18 : 1);
+      if (envTexture && !smoothPerfMode) {
+        scene.environmentIntensity = THREE.MathUtils.lerp(0.26, 0.46, dayBlend) * (state.candlelightMode ? 0.35 : 1);
+      }
       house.porchBulbMat.emissiveIntensity = THREE.MathUtils.lerp(1.45, 0.7, dayBlend) * (state.candlelightMode ? 0.3 : 1);
 
       const zoneCandleRatio = state.candlelightMode ? 0.14 : 1;
+      const zoneVisible = nightFactor > 0.01;
       for (const zoneLight of house.nightRoomLights) {
+        zoneLight.light.visible = zoneVisible;
         zoneLight.light.intensity = nightFactor * zoneLight.baseIntensity * zoneCandleRatio;
       }
     }
@@ -1019,11 +1081,10 @@ async function bootstrap(): Promise<void> {
     const lampCandleRatio = state.candlelightMode ? 0.25 : 1;
     props.lamps.livingLight.intensity = state.livingLampOn ? 1.05 * nightBoost * lampCandleRatio : 0;
     props.lamps.livingShadeMat.emissiveIntensity = state.livingLampOn ? 0.55 : 0;
-    props.lamps.bedsideLight.intensity = state.bedsideLampOn ? 0.9 * nightBoost * lampCandleRatio : 0;
+    props.lamps.bedsideLight.intensity = state.bedsideLampOn ? 0.95 * nightBoost * lampCandleRatio : 0;
     props.lamps.bedsideShadeMat.emissiveIntensity = state.bedsideLampOn ? 0.55 : 0;
-    props.lamps.bedsideWallSpot.intensity = state.bedsideLampOn ? 1.75 * nightBoost * lampCandleRatio : 0;
     props.lamps.bedsideWallGlowMat.emissiveIntensity = state.bedsideLampOn ? 1.0 : 0;
-    props.lamps.bedsideWallBeamMat.opacity = state.bedsideLampOn ? THREE.MathUtils.lerp(0.22, 0.08, dayBlend) * lampCandleRatio : 0;
+    props.lamps.bedsideWallBeamMat.opacity = state.bedsideLampOn ? THREE.MathUtils.lerp(0.24, 0.1, dayBlend) * lampCandleRatio : 0;
 
     // 蛋糕 5 支烛焰闪烁动画
     props.candleFlames.forEach((flame, idx) => {
@@ -1045,8 +1106,12 @@ async function bootstrap(): Promise<void> {
     }
 
     frameCount += 1;
+    // 运行满 90 帧后若平滑帧率仍低于 28 FPS，自动切入流畅模式消除 Chrome 软件光栅卡顿
+    if (frameCount === 90 && smoothedFps < 28 && !smoothPerfMode) {
+      enableSmoothPerfMode(`稳态帧率仅 ${Math.round(smoothedFps)} FPS`);
+    }
     if (frameCount === 90 || frameCount === 240) {
-      const perfText = `calls=${renderer.info.render.calls}, triangles=${renderer.info.render.triangles}, fps=${Math.round(smoothedFps)}, dpr=${renderer.getPixelRatio().toFixed(2)}`;
+      const perfText = `calls=${renderer.info.render.calls}, triangles=${renderer.info.render.triangles}, fps=${Math.round(smoothedFps)}, dpr=${renderer.getPixelRatio().toFixed(2)}, soft=${smoothPerfMode ? 1 : 0}`;
       canvas.setAttribute('aria-label', `3D 生日小屋画布 (${perfText})`);
       if (!perfLogged) {
         perfLogged = true;

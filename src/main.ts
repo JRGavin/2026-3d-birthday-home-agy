@@ -206,8 +206,8 @@ async function bootstrap(): Promise<void> {
   const computeSafePixelRatio = (): number => {
     const area = Math.max(1, window.innerWidth * window.innerHeight);
     if (smoothPerfMode) {
-      const softCap = Math.sqrt(860_000 / area);
-      return Math.min(window.devicePixelRatio || 1, Math.max(0.72, Math.min(0.95, softCap)));
+      const softCap = Math.sqrt(780_000 / area);
+      return Math.min(window.devicePixelRatio || 1, Math.max(0.65, Math.min(0.92, softCap)));
     }
     const areaCap = Math.sqrt(1_650_000 / area);
     return Math.min(window.devicePixelRatio || 1, Math.max(1, Math.min(1.25, areaCap)));
@@ -298,16 +298,18 @@ async function bootstrap(): Promise<void> {
   contactShadow.visible = smoothPerfMode;
   character.root.add(contactShadow);
 
-  /** 当检测到持续低帧率（如 Chrome 软件光栅回退）时自动切入流畅模式，关闭重阴影与高 DPR */
+  /** 当检测到持续低帧率（如 Chrome 软件光栅回退或低性能集显）时自动切入流畅模式，关闭重阴影与高像素填充 */
   const enableSmoothPerfMode = (reason: string): void => {
     if (smoothPerfMode) {
       return;
     }
     smoothPerfMode = true;
     renderer.shadowMap.enabled = false;
+    renderer.shadowMap.autoUpdate = false;
     sunLight.castShadow = false;
     scene.environment = null;
     contactShadow.visible = true;
+    hemiLight.intensity = THREE.MathUtils.lerp(0.76, 1.52, dayBlend) * (state.candlelightMode ? 0.3 : 1);
     renderer.setPixelRatio(computeSafePixelRatio());
     renderer.setSize(window.innerWidth, window.innerHeight);
     logger.warn('Perf', `已自动切换流畅性能模式（原因：${reason}）`);
@@ -1106,11 +1108,11 @@ async function bootstrap(): Promise<void> {
     }
 
     frameCount += 1;
-    // 运行满 90 帧后若平滑帧率仍低于 28 FPS，自动切入流畅模式消除 Chrome 软件光栅卡顿
-    if (frameCount === 90 && smoothedFps < 28 && !smoothPerfMode) {
-      enableSmoothPerfMode(`稳态帧率仅 ${Math.round(smoothedFps)} FPS`);
+    // 在 75 / 160 / 260 帧持续监测稳态帧率，若低于 38 FPS 则自动切入流畅模式大幅减轻 Chrome 渲染负载
+    if ((frameCount === 75 || frameCount === 160 || frameCount === 260) && smoothedFps < 38 && !smoothPerfMode) {
+      enableSmoothPerfMode(`稳态帧率 ${Math.round(smoothedFps)} FPS`);
     }
-    if (frameCount === 90 || frameCount === 240) {
+    if (frameCount === 90 || frameCount === 240 || frameCount === 360) {
       const perfText = `calls=${renderer.info.render.calls}, triangles=${renderer.info.render.triangles}, fps=${Math.round(smoothedFps)}, dpr=${renderer.getPixelRatio().toFixed(2)}, soft=${smoothPerfMode ? 1 : 0}`;
       canvas.setAttribute('aria-label', `3D 生日小屋画布 (${perfText})`);
       if (!perfLogged) {

@@ -263,11 +263,20 @@ async function bootstrap(): Promise<void> {
   const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.25, 180);
   const cameraController = new CameraController(camera, canvas);
 
-  // 环境光采用高明度纯净暖白地面反射色，让奶白色墙面通透洁白、彻底去除偏灰感
-  const hemiLight = new THREE.HemisphereLight('#ffffff', '#f5efe6', smoothPerfMode ? 1.52 : 1.38);
+  // 环境光与太阳光复用为昼夜双色平滑渐变：夜晚无需新增额外点光源即可让全屋各区明亮温暖且保持 60FPS
+  const dayHemiSky = new THREE.Color('#ffffff');
+  const nightHemiSky = new THREE.Color('#ffe5c2');
+  const dayHemiGround = new THREE.Color('#f5efe6');
+  const nightHemiGround = new THREE.Color('#e6caa0');
+  const daySunColor = new THREE.Color('#fff2db');
+  const nightSunColor = new THREE.Color('#ffd9a0');
+  const dayWallEmissive = new THREE.Color('#fffdf8');
+  const nightWallEmissive = new THREE.Color('#ffebd0');
+
+  const hemiLight = new THREE.HemisphereLight(dayHemiSky.clone(), dayHemiGround.clone(), smoothPerfMode ? 1.52 : 1.38);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight('#fff2db', 1.78);
+  const sunLight = new THREE.DirectionalLight(daySunColor.clone(), 1.78);
   sunLight.position.set(-9.5, 14.5, 10.5);
   sunLight.castShadow = !smoothPerfMode;
   sunLight.shadow.mapSize.set(1024, 1024);
@@ -970,6 +979,7 @@ async function bootstrap(): Promise<void> {
   let lastTime = performance.now();
   let dayBlend = 1;
   let smoothedFps = 60;
+  let lowFpsAccumSec = 0;
   let prevCandlelightMode = false;
   let frameCount = 0;
   let perfLogged = false;
@@ -1047,7 +1057,7 @@ async function bootstrap(): Promise<void> {
     const nextPerfumeScale = THREE.MathUtils.lerp(props.deskPerfumePivot.scale.x, perfumeOpened ? 1 : 0.66, smooth);
     props.deskPerfumePivot.scale.setScalar(nextPerfumeScale);
 
-    // 昼夜与烛光氛围平滑过渡（夜晚为全屋各区域默认点亮暖光主照明，不再暗沉）
+    // 昼夜与烛光氛围平滑过渡（复用零开销环境暖光 + 墙体漫反射点亮全屋各区域，避免夜晚新增点光源掉帧与着色器重编译）
     const targetDay = state.isDaylight && !state.candlelightMode ? 1 : 0;
     if (Math.abs(dayBlend - targetDay) > 0.001 || prevCandlelightMode !== state.candlelightMode) {
       prevCandlelightMode = state.candlelightMode;
@@ -1056,37 +1066,41 @@ async function bootstrap(): Promise<void> {
         dayBlend = targetDay;
       }
 
-      currentBg.copy(dayBg).lerp(nightBg, 1 - dayBlend);
-      sceneFog.color.copy(currentBg);
-      house.nightSkyMat.opacity = 1 - dayBlend;
-      const candleEnvRatio = state.candlelightMode ? 0.28 : 1;
       const nightFactor = 1 - dayBlend;
+      currentBg.copy(dayBg).lerp(nightBg, nightFactor);
+      sceneFog.color.copy(currentBg);
+      house.nightSkyMat.opacity = nightFactor;
+      house.nightSkyDome.visible = nightFactor > 0.01;
+      house.daySkyDome.visible = nightFactor < 0.99;
+
+      const candleEnvRatio = state.candlelightMode ? 0.22 : 1;
       const hemiDayBase = smoothPerfMode ? 1.52 : 1.38;
-      sunLight.intensity = THREE.MathUtils.lerp(0.28, 1.78, dayBlend) * candleEnvRatio;
-      hemiLight.intensity = THREE.MathUtils.lerp(0.76, hemiDayBase, dayBlend) * (state.candlelightMode ? 0.3 : 1);
-      house.wallMat.emissiveIntensity = THREE.MathUtils.lerp(0.15, 0.42, dayBlend) * (state.candlelightMode ? 0.18 : 1);
-      house.wallCapMat.emissiveIntensity = THREE.MathUtils.lerp(0.13, 0.46, dayBlend) * (state.candlelightMode ? 0.18 : 1);
+      const hemiNightBase = smoothPerfMode ? 1.24 : 1.16;
+      hemiLight.color.copy(dayHemiSky).lerp(nightHemiSky, nightFactor);
+      hemiLight.groundColor.copy(dayHemiGround).lerp(nightHemiGround, nightFactor);
+      hemiLight.intensity = THREE.MathUtils.lerp(hemiNightBase, hemiDayBase, dayBlend) * (state.candlelightMode ? 0.24 : 1);
+
+      sunLight.color.copy(daySunColor).lerp(nightSunColor, nightFactor);
+      sunLight.intensity = THREE.MathUtils.lerp(0.62, 1.78, dayBlend) * candleEnvRatio;
+
+      house.wallMat.emissive.copy(dayWallEmissive).lerp(nightWallEmissive, nightFactor);
+      house.wallCapMat.emissive.copy(dayWallEmissive).lerp(nightWallEmissive, nightFactor);
+      house.wallMat.emissiveIntensity = THREE.MathUtils.lerp(0.22, 0.42, dayBlend) * (state.candlelightMode ? 0.14 : 1);
+      house.wallCapMat.emissiveIntensity = THREE.MathUtils.lerp(0.18, 0.46, dayBlend) * (state.candlelightMode ? 0.14 : 1);
       if (envTexture && !smoothPerfMode) {
-        scene.environmentIntensity = THREE.MathUtils.lerp(0.26, 0.46, dayBlend) * (state.candlelightMode ? 0.35 : 1);
+        scene.environmentIntensity = THREE.MathUtils.lerp(0.28, 0.46, dayBlend) * (state.candlelightMode ? 0.3 : 1);
       }
       house.porchBulbMat.emissiveIntensity = THREE.MathUtils.lerp(1.45, 0.7, dayBlend) * (state.candlelightMode ? 0.3 : 1);
-
-      const zoneCandleRatio = state.candlelightMode ? 0.14 : 1;
-      const zoneVisible = nightFactor > 0.01;
-      for (const zoneLight of house.nightRoomLights) {
-        zoneLight.light.visible = zoneVisible;
-        zoneLight.light.intensity = nightFactor * zoneLight.baseIntensity * zoneCandleRatio;
-      }
     }
 
-    const nightBoost = 1.45 - dayBlend * 0.55;
+    const nightBoost = 1.65 - dayBlend * 0.7;
     const lampCandleRatio = state.candlelightMode ? 0.25 : 1;
-    props.lamps.livingLight.intensity = state.livingLampOn ? 1.05 * nightBoost * lampCandleRatio : 0;
+    props.lamps.livingLight.intensity = state.livingLampOn ? 1.25 * nightBoost * lampCandleRatio : 0;
     props.lamps.livingShadeMat.emissiveIntensity = state.livingLampOn ? 0.55 : 0;
-    props.lamps.bedsideLight.intensity = state.bedsideLampOn ? 0.95 * nightBoost * lampCandleRatio : 0;
+    props.lamps.bedsideLight.intensity = state.bedsideLampOn ? 1.15 * nightBoost * lampCandleRatio : 0;
     props.lamps.bedsideShadeMat.emissiveIntensity = state.bedsideLampOn ? 0.55 : 0;
     props.lamps.bedsideWallGlowMat.emissiveIntensity = state.bedsideLampOn ? 1.0 : 0;
-    props.lamps.bedsideWallBeamMat.opacity = state.bedsideLampOn ? THREE.MathUtils.lerp(0.24, 0.1, dayBlend) * lampCandleRatio : 0;
+    props.lamps.bedsideWallBeamMat.opacity = state.bedsideLampOn ? THREE.MathUtils.lerp(0.26, 0.1, dayBlend) * lampCandleRatio : 0;
 
     // 蛋糕 5 支烛焰闪烁动画
     props.candleFlames.forEach((flame, idx) => {
@@ -1108,9 +1122,16 @@ async function bootstrap(): Promise<void> {
     }
 
     frameCount += 1;
-    // 在 75 / 160 / 260 帧持续监测稳态帧率，若低于 38 FPS 则自动切入流畅模式大幅减轻 Chrome 渲染负载
-    if ((frameCount === 75 || frameCount === 160 || frameCount === 260) && smoothedFps < 38 && !smoothPerfMode) {
-      enableSmoothPerfMode(`稳态帧率 ${Math.round(smoothedFps)} FPS`);
+    // 全时段持续监测帧率：白天或夜晚只要连续 2.5 秒低于 34 FPS，即刻切入流畅模式保帧
+    if (!smoothPerfMode && frameCount > 60) {
+      if (smoothedFps < 34) {
+        lowFpsAccumSec += dt;
+        if (lowFpsAccumSec >= 2.5) {
+          enableSmoothPerfMode(`持续低帧率 ${Math.round(smoothedFps)} FPS`);
+        }
+      } else {
+        lowFpsAccumSec = Math.max(0, lowFpsAccumSec - dt * 0.5);
+      }
     }
     if (frameCount === 90 || frameCount === 240 || frameCount === 360) {
       const perfText = `calls=${renderer.info.render.calls}, triangles=${renderer.info.render.triangles}, fps=${Math.round(smoothedFps)}, dpr=${renderer.getPixelRatio().toFixed(2)}, soft=${smoothPerfMode ? 1 : 0}`;

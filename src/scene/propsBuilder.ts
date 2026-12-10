@@ -684,8 +684,8 @@ export function buildInteractiveProps(): PropsBuildResult {
   group.name = 'interactive-props';
   const colliders: ColliderBox[] = [];
 
-  const oakMat = new THREE.MeshStandardMaterial({ color: '#cfa575', roughness: 0.65 });
-  const darkWoodMat = new THREE.MeshStandardMaterial({ color: '#8d6746', roughness: 0.72 });
+  const oakMat = new THREE.MeshLambertMaterial({ color: '#cfa575' });
+  const darkWoodMat = new THREE.MeshLambertMaterial({ color: '#8d6746' });
   const whiteMat = new THREE.MeshLambertMaterial({ color: '#f9f6f1' });
   const creamMat = new THREE.MeshLambertMaterial({ color: '#efe7da' });
   const insetCreamMat = new THREE.MeshLambertMaterial({ color: '#e2d7c7' });

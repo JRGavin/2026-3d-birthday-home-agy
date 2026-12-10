@@ -15,28 +15,23 @@ import {
   createWhiteMarbleTileTexture
 } from './textures';
 
-/** 夜晚模式各独立区域默认照明光源配置 */
-export interface NightZoneLight {
-  light: THREE.PointLight;
-  baseIntensity: number;
-}
-
-/** 小屋建筑生成结果，包含合批后的静态场景节点、碰撞盒、墙体材质、门灯自发光、夜晚各区照明与星空材质 */
+/** 小屋建筑生成结果，包含合批后的静态场景节点、碰撞盒、墙体材质、门灯自发光与昼夜天空穹顶 */
 export interface HouseBuildResult {
   group: THREE.Group;
   colliders: ColliderBox[];
   wallMat: THREE.MeshLambertMaterial;
   wallCapMat: THREE.MeshLambertMaterial;
   porchBulbMat: THREE.MeshStandardMaterial;
+  daySkyDome: THREE.Mesh;
+  nightSkyDome: THREE.Mesh;
   nightSkyMat: THREE.MeshBasicMaterial;
-  nightRoomLights: NightZoneLight[];
 }
 
-/** 共享静态材质表：哑光墙体与自然远景采用轻量 Lambert 材质，兼顾奶白明快画质与 60FPS 流畅度 */
+/** 共享静态材质表：哑光墙体、原木与自然远景采用轻量 Lambert 材质，兼顾奶白明快画质与全屏 60FPS 流畅度 */
 interface SharedHousePalette {
-  oakMat: THREE.MeshStandardMaterial;
-  darkWoodMat: THREE.MeshStandardMaterial;
-  walnutMat: THREE.MeshStandardMaterial;
+  oakMat: THREE.MeshLambertMaterial;
+  darkWoodMat: THREE.MeshLambertMaterial;
+  walnutMat: THREE.MeshLambertMaterial;
   charcoalMat: THREE.MeshLambertMaterial;
   whiteMat: THREE.MeshLambertMaterial;
   creamMat: THREE.MeshLambertMaterial;
@@ -501,9 +496,9 @@ export function buildHouseScene(): HouseBuildResult {
   const showerGlassMat = new THREE.MeshStandardMaterial({ color: '#e6f4fb', roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide });
 
   const palette: SharedHousePalette = {
-    oakMat: new THREE.MeshStandardMaterial({ color: '#cfa575', roughness: 0.68 }),
-    darkWoodMat: new THREE.MeshStandardMaterial({ color: '#8d6948', roughness: 0.72 }),
-    walnutMat: new THREE.MeshStandardMaterial({ color: '#6b4c35', roughness: 0.65 }),
+    oakMat: new THREE.MeshLambertMaterial({ color: '#cfa575' }),
+    darkWoodMat: new THREE.MeshLambertMaterial({ color: '#8d6948' }),
+    walnutMat: new THREE.MeshLambertMaterial({ color: '#6b4c35' }),
     charcoalMat: new THREE.MeshLambertMaterial({ color: '#393c42' }),
     whiteMat: new THREE.MeshLambertMaterial({ color: '#fbf8f3' }),
     creamMat: new THREE.MeshLambertMaterial({ color: '#f3ece0' }),
@@ -544,7 +539,7 @@ export function buildHouseScene(): HouseBuildResult {
   // 入户大门在西外墙 x = -6.89, z ∈ [-1.10, +0.12]，露台紧邻门外 x ∈ [-9.12, -6.98]
   const woodDeck = new THREE.Mesh(
     new THREE.BoxGeometry(2.14, 0.06, 4.4),
-    new THREE.MeshStandardMaterial({ map: deckTex, roughness: 0.78 })
+    new THREE.MeshLambertMaterial({ map: deckTex })
   );
   woodDeck.position.set(-8.05, -0.045, -0.95);
   woodDeck.receiveShadow = true;
@@ -677,8 +672,8 @@ export function buildHouseScene(): HouseBuildResult {
   // 2. 分区地面系统（客餐厅/过道/厨房/三卧采用世界坐标等比例木纹砖无缝通铺，阳台与双卫保留瓷砖）
   // =========================================================================
   const marbleFloorMat = new THREE.MeshStandardMaterial({ map: marbleTileTex, roughness: 0.45 });
-  const balconyFloorMat = new THREE.MeshStandardMaterial({ map: balconyTileTex, roughness: 0.72 });
-  const oakFloorMat = new THREE.MeshStandardMaterial({ map: oakTex, roughness: 0.72 });
+  const balconyFloorMat = new THREE.MeshLambertMaterial({ map: balconyTileTex });
+  const oakFloorMat = new THREE.MeshLambertMaterial({ map: oakTex });
 
   const addFloorSlab = (x1: number, z1: number, x2: number, z2: number, mat: THREE.Material, worldTileSize?: number): void => {
     const w = x2 - x1;
@@ -1382,26 +1377,11 @@ export function buildHouseScene(): HouseBuildResult {
   const nightSkyMat = new THREE.MeshBasicMaterial({ map: createNightSkyTexture(), side: THREE.BackSide, fog: false, depthWrite: false, transparent: true, opacity: 0 });
   const nightSkyDome = new THREE.Mesh(new THREE.SphereGeometry(82, 22, 14), nightSkyMat);
   nightSkyDome.renderOrder = -1;
+  nightSkyDome.visible = false;
   nightSkyDome.matrixAutoUpdate = false;
   nightSkyDome.updateMatrix();
 
   batchedGroup.add(daySkyDome, nightSkyDome);
-
-  // =========================================================================
-  // 10. 夜晚模式全屋默认暖光照明（3 组宽覆盖分区暖光 + 柔光环境提升，兼顾全屋明亮与极致帧率）
-  // =========================================================================
-  const nightZoneSpecs: Array<{ x: number; y: number; z: number; color: string; intensity: number; distance: number }> = [
-    { x: -5.85, y: 2.55, z: -2.05, color: '#fff0d8', intensity: 1.75, distance: 13.5 }, // 厨房 + 门口花架 + 玄关 + 阳台西侧
-    { x: 0.45, y: 2.55, z: 0.35, color: '#ffecd0', intensity: 1.85, distance: 14.5 }, // 客餐厅 + 公卫 + 客卧1/2 + 主卫 + 过道
-    { x: 4.95, y: 2.55, z: 1.24, color: '#ffe8c6', intensity: 1.75, distance: 11.5 } // 温馨主卧
-  ];
-  const nightRoomLights: NightZoneLight[] = nightZoneSpecs.map((spec) => {
-    const light = new THREE.PointLight(spec.color, 0, spec.distance, 1.0);
-    light.position.set(spec.x, spec.y, spec.z);
-    light.visible = false;
-    batchedGroup.add(light);
-    return { light, baseIntensity: spec.intensity };
-  });
 
   return {
     group: batchedGroup,
@@ -1409,7 +1389,8 @@ export function buildHouseScene(): HouseBuildResult {
     wallMat,
     wallCapMat,
     porchBulbMat,
-    nightSkyMat,
-    nightRoomLights
+    daySkyDome,
+    nightSkyDome,
+    nightSkyMat
   };
 }

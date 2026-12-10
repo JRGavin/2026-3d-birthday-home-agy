@@ -43,7 +43,7 @@ async function loadHouseConfig(): Promise<HouseConfig> {
       ],
       gifts: [
         { id: 'living-gift', order: 1, badge: '礼物 01', title: '水豚噜噜', subtitle: '', message: '希望你以后看到这只噜，就能想起我', clue: '', roomHint: '客厅茶几', image: './gifts/capybara-lulu.jpg' },
-        { id: 'desk-gift', order: 2, badge: '礼物 02', title: 'Dior 真我香水', subtitle: '', message: '送你真我香水，愿你每天认真做自己', clue: '', roomHint: '客卧1书桌抽屉', image: './gifts/dior-jadore.jpg' },
+        { id: 'desk-gift', order: 2, badge: '礼物 02', title: 'Dior 真我香水', subtitle: '', message: '真我香水，愿你每天认真做自我', clue: '', roomHint: '客卧1书桌抽屉', image: './gifts/dior-jadore.jpg' },
         { id: 'wardrobe-gift', order: 3, badge: '礼物 03', title: '金色素圈戒指', subtitle: '', message: '虽然平淡，但很有分量', clue: '', roomHint: '', hidden: true, image: './gifts/gold-ring.jpg' }
       ],
       storybook: [

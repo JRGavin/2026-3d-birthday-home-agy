@@ -15,7 +15,13 @@ import {
   createWhiteMarbleTileTexture
 } from './textures';
 
-/** 小屋建筑生成结果，包含合批后的静态场景节点、碰撞盒、墙体材质、门灯自发光与昼夜天空穹顶 */
+/** 夜晚模式室内分区暖白光源配置 */
+export interface NightZoneLight {
+  light: THREE.PointLight;
+  baseIntensity: number;
+}
+
+/** 小屋建筑生成结果，包含合批后的静态场景节点、碰撞盒、墙体材质、门灯自发光、昼夜天空穹顶与室内夜灯 */
 export interface HouseBuildResult {
   group: THREE.Group;
   colliders: ColliderBox[];
@@ -25,6 +31,7 @@ export interface HouseBuildResult {
   daySkyDome: THREE.Mesh;
   nightSkyDome: THREE.Mesh;
   nightSkyMat: THREE.MeshBasicMaterial;
+  nightRoomLights: NightZoneLight[];
 }
 
 /** 共享静态材质表：哑光墙体、原木与自然远景采用轻量 Lambert 材质，兼顾奶白明快画质与全屏 60FPS 流畅度 */
@@ -1383,6 +1390,19 @@ export function buildHouseScene(): HouseBuildResult {
 
   batchedGroup.add(daySkyDome, nightSkyDome);
 
+  // 夜晚室内专属清透暖白主照明（仅照亮室内各房间，不染黄室外月光草坪；保持常驻避免昼夜切换重编译卡顿）
+  const nightZoneSpecs: Array<{ x: number; y: number; z: number; color: string; intensity: number; distance: number }> = [
+    { x: -5.15, y: 2.45, z: -1.95, color: '#fff5e6', intensity: 1.7, distance: 8.6 }, // 厨房 + 玄关 + 阳台西
+    { x: 0.2, y: 2.45, z: 0.45, color: '#fff4e4', intensity: 1.85, distance: 10.2 }, // 客餐厅 + 公卫 + 客卧1/2 + 过道
+    { x: 4.55, y: 2.45, z: 0.75, color: '#fff4e4', intensity: 1.75, distance: 8.6 } // 主卧 + 主卫
+  ];
+  const nightRoomLights: NightZoneLight[] = nightZoneSpecs.map((spec) => {
+    const light = new THREE.PointLight(spec.color, 0, spec.distance, 1.45);
+    light.position.set(spec.x, spec.y, spec.z);
+    batchedGroup.add(light);
+    return { light, baseIntensity: spec.intensity };
+  });
+
   return {
     group: batchedGroup,
     colliders,
@@ -1391,6 +1411,7 @@ export function buildHouseScene(): HouseBuildResult {
     porchBulbMat,
     daySkyDome,
     nightSkyDome,
-    nightSkyMat
+    nightSkyMat,
+    nightRoomLights
   };
 }

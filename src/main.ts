@@ -243,7 +243,7 @@ async function bootstrap(): Promise<void> {
 
   const scene = new THREE.Scene();
   const dayBg = new THREE.Color('#f3eadb');
-  const nightBg = new THREE.Color('#273147');
+  const nightBg = new THREE.Color('#1c263b');
   const currentBg = dayBg.clone();
   scene.background = currentBg;
   // 加入柔和远景雾效（28m~86m），让开阔草地与远树自然融进晴朗天空地平线
@@ -263,15 +263,15 @@ async function bootstrap(): Promise<void> {
   const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.25, 180);
   const cameraController = new CameraController(camera, canvas);
 
-  // 环境光与太阳光复用为昼夜双色平滑渐变：夜晚无需新增额外点光源即可让全屋各区明亮温暖且保持 60FPS
+  // 室外夜晚采用清冷月光蓝灰调，与室内清透暖白主照明形成真实「静谧星空夜 + 温暖灯火家」层次感
   const dayHemiSky = new THREE.Color('#ffffff');
-  const nightHemiSky = new THREE.Color('#ffe5c2');
+  const nightHemiSky = new THREE.Color('#9ab2d9');
   const dayHemiGround = new THREE.Color('#f5efe6');
-  const nightHemiGround = new THREE.Color('#e6caa0');
+  const nightHemiGround = new THREE.Color('#4a5870');
   const daySunColor = new THREE.Color('#fff2db');
-  const nightSunColor = new THREE.Color('#ffd9a0');
+  const nightSunColor = new THREE.Color('#bfd4f5');
   const dayWallEmissive = new THREE.Color('#fffdf8');
-  const nightWallEmissive = new THREE.Color('#ffebd0');
+  const nightWallEmissive = new THREE.Color('#fff8ee');
 
   const hemiLight = new THREE.HemisphereLight(dayHemiSky.clone(), dayHemiGround.clone(), smoothPerfMode ? 1.52 : 1.38);
   scene.add(hemiLight);
@@ -1073,24 +1073,29 @@ async function bootstrap(): Promise<void> {
       house.nightSkyDome.visible = nightFactor > 0.01;
       house.daySkyDome.visible = nightFactor < 0.99;
 
-      const candleEnvRatio = state.candlelightMode ? 0.22 : 1;
+      const candleEnvRatio = state.candlelightMode ? 0.25 : 1;
       const hemiDayBase = smoothPerfMode ? 1.52 : 1.38;
-      const hemiNightBase = smoothPerfMode ? 1.24 : 1.16;
+      const hemiNightBase = smoothPerfMode ? 0.58 : 0.5;
       hemiLight.color.copy(dayHemiSky).lerp(nightHemiSky, nightFactor);
       hemiLight.groundColor.copy(dayHemiGround).lerp(nightHemiGround, nightFactor);
-      hemiLight.intensity = THREE.MathUtils.lerp(hemiNightBase, hemiDayBase, dayBlend) * (state.candlelightMode ? 0.24 : 1);
+      hemiLight.intensity = THREE.MathUtils.lerp(hemiNightBase, hemiDayBase, dayBlend) * (state.candlelightMode ? 0.36 : 1);
 
       sunLight.color.copy(daySunColor).lerp(nightSunColor, nightFactor);
-      sunLight.intensity = THREE.MathUtils.lerp(0.62, 1.78, dayBlend) * candleEnvRatio;
+      sunLight.intensity = THREE.MathUtils.lerp(0.26, 1.78, dayBlend) * candleEnvRatio;
 
       house.wallMat.emissive.copy(dayWallEmissive).lerp(nightWallEmissive, nightFactor);
       house.wallCapMat.emissive.copy(dayWallEmissive).lerp(nightWallEmissive, nightFactor);
-      house.wallMat.emissiveIntensity = THREE.MathUtils.lerp(0.22, 0.42, dayBlend) * (state.candlelightMode ? 0.14 : 1);
-      house.wallCapMat.emissiveIntensity = THREE.MathUtils.lerp(0.18, 0.46, dayBlend) * (state.candlelightMode ? 0.14 : 1);
+      house.wallMat.emissiveIntensity = THREE.MathUtils.lerp(0.11, 0.42, dayBlend) * (state.candlelightMode ? 0.16 : 1);
+      house.wallCapMat.emissiveIntensity = THREE.MathUtils.lerp(0.08, 0.46, dayBlend) * (state.candlelightMode ? 0.16 : 1);
       if (envTexture && !smoothPerfMode) {
-        scene.environmentIntensity = THREE.MathUtils.lerp(0.28, 0.46, dayBlend) * (state.candlelightMode ? 0.3 : 1);
+        scene.environmentIntensity = THREE.MathUtils.lerp(0.2, 0.46, dayBlend) * (state.candlelightMode ? 0.32 : 1);
       }
-      house.porchBulbMat.emissiveIntensity = THREE.MathUtils.lerp(1.45, 0.7, dayBlend) * (state.candlelightMode ? 0.3 : 1);
+      house.porchBulbMat.emissiveIntensity = THREE.MathUtils.lerp(1.5, 0.7, dayBlend) * (state.candlelightMode ? 0.3 : 1);
+
+      const zoneCandleRatio = state.candlelightMode ? 0.12 : 1;
+      for (const zoneLight of house.nightRoomLights) {
+        zoneLight.light.intensity = nightFactor * zoneLight.baseIntensity * zoneCandleRatio;
+      }
     }
 
     const nightBoost = 1.65 - dayBlend * 0.7;

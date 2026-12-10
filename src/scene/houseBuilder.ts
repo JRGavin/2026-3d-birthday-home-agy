@@ -490,45 +490,45 @@ export function buildHouseScene(): HouseBuildResult {
   const tileTex = createSubwayTileTexture();
   const deckTex = createDeckWoodTexture();
   const grassTex = createGardenGrassTexture();
-  const duvetMasterTex = createFabricTexture('#b5232e');
-  const sheetMasterTex = createFabricTexture('#cf3440');
-  const duvetNorthTex = createFabricTexture('#ebe6dd');
-  const duvetSouthTex = createFabricTexture('#dfe3e8');
+  const duvetMasterTex = createFabricTexture('#b82030');
+  const sheetMasterTex = createFabricTexture('#cf2f3e');
+  const duvetNorthTex = createFabricTexture('#f2ebe0');
+  const duvetSouthTex = createFabricTexture('#d5e1ee');
 
-  // 墙面统一使用高明度纯净奶白色并配置白天漫反射补光，彻底消除 ACES 色调映射下的偏灰暗沉
-  const wallMat = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#fffdf8', emissiveIntensity: 0.42 });
-  const wallCapMat = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#fffdf8', emissiveIntensity: 0.46 });
-  const baseboardMat = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#fffdf8', emissiveIntensity: 0.3 });
+  // 墙面统一使用纯净奶白色并配合 Neutral 色调映射，保持亮白通透同时保留清晰立体光影层次
+  const wallMat = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#fffdf8', emissiveIntensity: 0.19 });
+  const wallCapMat = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#fffdf8', emissiveIntensity: 0.23 });
+  const baseboardMat = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#fffdf8', emissiveIntensity: 0.14 });
   const glassMat = new THREE.MeshStandardMaterial({ color: '#d7eaf7', roughness: 0.14, metalness: 0.18, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
   const showerGlassMat = new THREE.MeshStandardMaterial({ color: '#e6f4fb', roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide });
 
   const palette: SharedHousePalette = {
-    oakMat: new THREE.MeshLambertMaterial({ color: '#cfa575' }),
-    darkWoodMat: new THREE.MeshLambertMaterial({ color: '#8d6948' }),
-    walnutMat: new THREE.MeshLambertMaterial({ color: '#6b4c35' }),
-    charcoalMat: new THREE.MeshLambertMaterial({ color: '#393c42' }),
-    whiteMat: new THREE.MeshLambertMaterial({ color: '#fbf8f3' }),
-    creamMat: new THREE.MeshLambertMaterial({ color: '#f3ece0' }),
-    sageMat: new THREE.MeshLambertMaterial({ color: '#8da38c' }),
-    sageCabMat: new THREE.MeshLambertMaterial({ color: '#c7d5c6' }),
-    sageCabInsetMat: new THREE.MeshLambertMaterial({ color: '#b7c7b7' }),
-    terracottaMat: new THREE.MeshLambertMaterial({ color: '#c97b5d' }),
-    greyFabricMat: new THREE.MeshLambertMaterial({ color: '#9ca3ad' }),
-    brassMat: new THREE.MeshStandardMaterial({ color: '#cfa968', roughness: 0.32, metalness: 0.65 }),
-    metalMat: new THREE.MeshStandardMaterial({ color: '#b8b2a8', roughness: 0.35, metalness: 0.55 }),
+    oakMat: new THREE.MeshLambertMaterial({ color: '#d29a5c' }),
+    darkWoodMat: new THREE.MeshLambertMaterial({ color: '#855936' }),
+    walnutMat: new THREE.MeshLambertMaterial({ color: '#6b462c' }),
+    charcoalMat: new THREE.MeshLambertMaterial({ color: '#393d45' }),
+    whiteMat: new THREE.MeshLambertMaterial({ color: '#fcf9f4' }),
+    creamMat: new THREE.MeshLambertMaterial({ color: '#f4ece0' }),
+    sageMat: new THREE.MeshLambertMaterial({ color: '#7fa87f' }),
+    sageCabMat: new THREE.MeshLambertMaterial({ color: '#a2c8ac' }),
+    sageCabInsetMat: new THREE.MeshLambertMaterial({ color: '#8eb89a' }),
+    terracottaMat: new THREE.MeshLambertMaterial({ color: '#d97352' }),
+    greyFabricMat: new THREE.MeshLambertMaterial({ color: '#949ca8' }),
+    brassMat: new THREE.MeshStandardMaterial({ color: '#dab062', roughness: 0.3, metalness: 0.65 }),
+    metalMat: new THREE.MeshStandardMaterial({ color: '#c0bab0', roughness: 0.34, metalness: 0.55 }),
     stoveDarkMat: new THREE.MeshStandardMaterial({ color: '#2b2e33', roughness: 0.42, metalness: 0.35 }),
     blackFrameMat: new THREE.MeshStandardMaterial({ color: '#23262b', roughness: 0.45, metalness: 0.35 }),
     mirrorMat: new THREE.MeshStandardMaterial({ color: '#dce8f0', roughness: 0.1, metalness: 0.78 }),
-    curtainMat: new THREE.MeshLambertMaterial({ color: '#faf6ef' }),
-    leafMat: new THREE.MeshLambertMaterial({ color: '#5b8451' }),
-    leafLightMat: new THREE.MeshLambertMaterial({ color: '#7ba36a' }),
-    flowerPeachMat: new THREE.MeshLambertMaterial({ color: '#eda18a' }),
-    flowerCreamMat: new THREE.MeshLambertMaterial({ color: '#f8f2e2' }),
-    flowerCenterMat: new THREE.MeshLambertMaterial({ color: '#efc658' }),
-    soilMat: new THREE.MeshLambertMaterial({ color: '#4c382a' }),
-    treeTrunkMat: new THREE.MeshLambertMaterial({ color: '#8a684b' }),
-    treeCanopyMatA: new THREE.MeshLambertMaterial({ color: '#84a36d' }),
-    treeCanopyMatB: new THREE.MeshLambertMaterial({ color: '#9ab47e' })
+    curtainMat: new THREE.MeshLambertMaterial({ color: '#fbf7f0' }),
+    leafMat: new THREE.MeshLambertMaterial({ color: '#3f853c' }),
+    leafLightMat: new THREE.MeshLambertMaterial({ color: '#5da850' }),
+    flowerPeachMat: new THREE.MeshLambertMaterial({ color: '#f57f6e' }),
+    flowerCreamMat: new THREE.MeshLambertMaterial({ color: '#fff4d4' }),
+    flowerCenterMat: new THREE.MeshLambertMaterial({ color: '#f5be36' }),
+    soilMat: new THREE.MeshLambertMaterial({ color: '#503727' }),
+    treeTrunkMat: new THREE.MeshLambertMaterial({ color: '#8a5a38' }),
+    treeCanopyMatA: new THREE.MeshLambertMaterial({ color: '#5a9e4b' }),
+    treeCanopyMatB: new THREE.MeshLambertMaterial({ color: '#75b85f' })
   };
 
   // =========================================================================
@@ -553,7 +553,7 @@ export function buildHouseScene(): HouseBuildResult {
   group.add(woodDeck);
 
   // 门外入户石板小路向西延伸到草坪
-  const stoneMat = new THREE.MeshLambertMaterial({ color: '#d6cfc4' });
+  const stoneMat = new THREE.MeshLambertMaterial({ color: '#e2dbd0' });
   [-9.52, -10.22, -10.95, -11.7, -12.45].forEach((sx, idx) => {
     const stone = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.04, 0.88 - idx * 0.03, 2, 0.02), stoneMat);
     stone.position.set(sx, -0.052, -0.49 + (idx % 2 === 0 ? -0.08 : 0.08));
@@ -1360,9 +1360,9 @@ export function buildHouseScene(): HouseBuildResult {
   // (3) 主卧（X ∈ [+3.12, +6.48], Z ∈ [-0.60, +3.06]）：
   // 东向居中全红系列床品（红床单、红被褥、双红枕头；床底已去地毯；西墙整墙衣柜由 propsBuilder 构建）
   const redSheetMat = new THREE.MeshLambertMaterial({ map: sheetMasterTex });
-  const redHeadboardMat = new THREE.MeshLambertMaterial({ color: '#8f1f2b' });
-  const redPillowAMat = new THREE.MeshLambertMaterial({ color: '#d83a44' });
-  const redPillowBMat = new THREE.MeshLambertMaterial({ color: '#c02834' });
+  const redHeadboardMat = new THREE.MeshLambertMaterial({ color: '#921827' });
+  const redPillowAMat = new THREE.MeshLambertMaterial({ color: '#db3b48' });
+  const redPillowBMat = new THREE.MeshLambertMaterial({ color: '#bd2232' });
   const masterBed = createBedroomBed(1.6, 1.98, duvetMasterTex, palette, redHeadboardMat, redPillowAMat, redPillowBMat, redSheetMat);
   masterBed.rotation.y = -Math.PI / 2;
   masterBed.position.set(5.46, 0, 1.24);

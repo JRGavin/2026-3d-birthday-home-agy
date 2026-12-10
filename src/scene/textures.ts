@@ -31,11 +31,11 @@ export function createOakFloorTexture(): THREE.CanvasTexture {
   canvas.width = 512;
   canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#d9bf9d';
+  ctx.fillStyle = '#ddb98a';
   ctx.fillRect(0, 0, 512, 512);
 
   const plankH = 64;
-  const tones = ['#d7bc97', '#dfc6a4', '#d2b68f', '#dcc19d'];
+  const tones = ['#d9b484', '#e3c398', '#d3ad7d', '#deb98c'];
   for (let row = 0; row < 8; row += 1) {
     const y = row * plankH;
     const offset = (row % 2) * 128;
@@ -43,7 +43,7 @@ export function createOakFloorTexture(): THREE.CanvasTexture {
       const x = col * 256 + offset;
       ctx.fillStyle = tones[(row + col + 4) % tones.length];
       ctx.fillRect(x + 1, y + 1, 254, plankH - 2);
-      ctx.strokeStyle = 'rgba(130, 96, 58, 0.14)';
+      ctx.strokeStyle = 'rgba(128, 86, 44, 0.18)';
       ctx.lineWidth = 1;
       for (let g = 0; g < 6; g += 1) {
         const gy = y + 8 + g * 9;
@@ -287,12 +287,12 @@ export function createDeckWoodTexture(): THREE.CanvasTexture {
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#b9936c';
+  ctx.fillStyle = '#be8752';
   ctx.fillRect(0, 0, 256, 256);
   for (let y = 0; y < 256; y += 32) {
-    ctx.fillStyle = y % 64 === 0 ? '#be9972' : '#b28b64';
+    ctx.fillStyle = y % 64 === 0 ? '#c68f5a' : '#b47c48';
     ctx.fillRect(0, y + 1, 256, 30);
-    ctx.fillStyle = 'rgba(84, 58, 36, 0.25)';
+    ctx.fillStyle = 'rgba(88, 54, 28, 0.24)';
     ctx.fillRect(0, y + 30, 256, 2);
   }
   return makeCanvasTexture(canvas, 4, 2, true);
@@ -304,11 +304,11 @@ export function createGardenGrassTexture(): THREE.CanvasTexture {
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#9db287';
+  ctx.fillStyle = '#7fb560';
   ctx.fillRect(0, 0, 256, 256);
   const rand = createSeededRandom(303);
   for (let i = 0; i < 950; i += 1) {
-    ctx.fillStyle = i % 3 === 0 ? 'rgba(168, 190, 146, 0.28)' : i % 3 === 1 ? 'rgba(140, 164, 118, 0.24)' : 'rgba(182, 200, 158, 0.24)';
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(154, 204, 114, 0.34)' : i % 3 === 1 ? 'rgba(104, 158, 76, 0.26)' : 'rgba(176, 218, 134, 0.24)';
     ctx.beginPath();
     ctx.ellipse(rand() * 256, rand() * 256, 4 + rand() * 6, 2 + rand() * 3, rand() * Math.PI, 0, Math.PI * 2);
     ctx.fill();
@@ -323,12 +323,12 @@ export function createDaySkyTexture(): THREE.CanvasTexture {
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
   const grad = ctx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.0, '#aac8dc');
-  grad.addColorStop(0.28, '#cfe0e8');
-  grad.addColorStop(0.46, '#ede5d5');
-  grad.addColorStop(0.55, '#f5e2c6');
-  grad.addColorStop(0.7, '#d9d8c4');
-  grad.addColorStop(1.0, '#a8b796');
+  grad.addColorStop(0.0, '#6eb2e6');
+  grad.addColorStop(0.28, '#add8f6');
+  grad.addColorStop(0.46, '#f6e8d2');
+  grad.addColorStop(0.55, '#fbe2be');
+  grad.addColorStop(0.7, '#d0dfb8');
+  grad.addColorStop(1.0, '#89ba68');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 256);
 

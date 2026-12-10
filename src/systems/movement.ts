@@ -175,29 +175,29 @@ export class MovementController {
     const space = this.getSpaceId(pos);
     switch (space) {
       case 'outdoor':
-        return pos.x >= -10.05 && pos.x < -6.89 && pos.z >= -3.6 && pos.z <= 1.6 ? '入户花架' : '院落花园';
+        return pos.x >= -10.05 && pos.x < -6.89 && pos.z >= -3.6 && pos.z <= 1.6 ? '花架' : '花园';
       case 'balcony':
-        return '阳光阳台';
+        return '阳台';
       case 'kitchen':
-        return '暖心厨房';
+        return '厨房';
       case 'foyer':
-        return '入户玄关';
+        return '玄关';
       case 'living':
-        return '明亮客厅';
+        return '客厅';
       case 'dining':
-        return '温馨餐厅';
+        return '餐厅';
       case 'public-bath':
-        return '公共卫生间';
+        return '公卫';
       case 'guest-room-1':
         return '客卧 1';
       case 'guest-room-2':
         return '客卧 2';
       case 'master-bath':
-        return '主卧卫生间';
+        return '主卫';
       case 'master-bedroom':
-        return '温馨主卧';
+        return '主卧';
       case 'hallway':
-        return '室内过道';
+        return '过道';
     }
   }
 

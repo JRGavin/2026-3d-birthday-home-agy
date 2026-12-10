@@ -39,7 +39,6 @@ export class ModalManager {
           <button class="choice-card-btn" data-idx="${idx}" type="button">
             <span class="choice-key">${escapeHtml(b.key)}</span>
             <span class="choice-title">${escapeHtml(b.name)}</span>
-            <span class="choice-desc">${escapeHtml(b.subtitle)}</span>
           </button>
         `
       )
@@ -48,11 +47,10 @@ export class ModalManager {
     this.root.innerHTML = `
       <div class="modal-bottom-dock">
         <div class="dark-dialogue-card">
-          <h3>今天挑一束花回家吧。</h3>
-          <div class="sub">按数字键 1 / 2 / 3 或点击下方卡片选一束捧在手里</div>
+          <h3>挑一束花</h3>
           <div class="choice-grid-3">${cardsHtml}</div>
           <div class="dark-footer-row">
-            <button class="ghost-dark-btn" id="modal-close-btn" type="button">先逛逛 (ESC)</button>
+            <button class="ghost-dark-btn" id="modal-close-btn" type="button">关闭 (ESC)</button>
           </div>
         </div>
       </div>
@@ -91,7 +89,6 @@ export class ModalManager {
           <button class="choice-card-btn" data-idx="${idx}" type="button">
             <span class="choice-key">${idx + 1}</span>
             <span class="choice-title">${escapeHtml(d.name)}</span>
-            <span class="choice-desc">${escapeHtml(d.subtitle)}</span>
           </button>
         `
       )
@@ -100,11 +97,10 @@ export class ModalManager {
     this.root.innerHTML = `
       <div class="modal-bottom-dock">
         <div class="dark-dialogue-card">
-          <h3>想喝一杯现磨热饮吗？</h3>
-          <div class="sub">刚萃好的热饮可以端在手里继续逛小屋</div>
+          <h3>想喝点什么？</h3>
           <div class="choice-grid-2">${cardsHtml}</div>
           <div class="dark-footer-row">
-            <button class="ghost-dark-btn" id="modal-close-btn" type="button">不了，谢谢 (ESC)</button>
+            <button class="ghost-dark-btn" id="modal-close-btn" type="button">不了 (ESC)</button>
           </div>
         </div>
       </div>
@@ -226,14 +222,14 @@ export class ModalManager {
     this.root.innerHTML = `
       <div class="modal-backdrop" id="modal-backdrop">
         <div class="gift-reveal-card">
-          <div class="gift-pill">${escapeHtml(gift.badge)} · 已解锁 ${foundCount} / 3</div>
+          <div class="gift-pill">${escapeHtml(gift.badge)} · ${foundCount} / 3</div>
           <h2>${escapeHtml(gift.title)}</h2>
           ${subtitleHtml}
           ${giftImageHtml}
           <p class="gift-message">${escapeHtml(gift.message)}</p>
           ${clueHtml}
           <div style="display:flex;justify-content:flex-end;">
-            <button class="primary-warm-btn" id="gift-close-btn" type="button">收下这份心意</button>
+            <button class="primary-warm-btn" id="gift-close-btn" type="button">收下礼物</button>
           </div>
         </div>
       </div>
@@ -275,12 +271,11 @@ export class ModalManager {
     this.root.innerHTML = `
       <div class="modal-backdrop" id="modal-backdrop">
         <div class="gift-reveal-card">
-          <div class="gift-pill">小屋藏宝进度 · ${discovered.size} / 3</div>
-          <h2>藏在房间里的三份礼物</h2>
-          <div class="gift-subtitle">在小屋的各个角落慢慢探索，把藏起来的惊喜都找到吧</div>
+          <div class="gift-pill">礼物进度 · ${discovered.size} / 3</div>
+          <h2>三份礼物</h2>
           <div class="checklist-list">${itemsHtml}</div>
           <div style="display:flex;justify-content:flex-end;">
-            <button class="primary-warm-btn" id="checklist-close" type="button">继续探索</button>
+            <button class="primary-warm-btn" id="checklist-close" type="button">知道了</button>
           </div>
         </div>
       </div>
@@ -300,16 +295,16 @@ export class ModalManager {
     this.root.innerHTML = `
       <div class="modal-backdrop" id="modal-backdrop">
         <div class="gift-reveal-card">
-          <div class="gift-pill">操作指南</div>
-          <h2>怎么在这座小屋里玩？</h2>
+          <div class="gift-pill">操作说明</div>
+          <h2>基本操作</h2>
           <div class="checklist-list">
-            <div class="checklist-item"><div><strong>走动探索</strong><div style="font-size:12.5px;color:#6f6258;">使用键盘 WASD 或方向键（手机端用左下角摇杆）自由走进各个房间</div></div></div>
-            <div class="checklist-item"><div><strong>与物品互动</strong><div style="font-size:12.5px;color:#6f6258;">走近物品看到底部提示时按 E 键，或直接用鼠标点击场景中的物品</div></div></div>
-            <div class="checklist-item"><div><strong>调整视角</strong><div style="font-size:12.5px;color:#6f6258;">按住鼠标左键拖拽旋转视角，滚轮缩放，也可点击右上角“全景视角”</div></div></div>
-            <div class="checklist-item"><div><strong>烛光仪式</strong><div style="font-size:12.5px;color:#6f6258;">走到餐厅生日蛋糕旁互动，就可以坐下来点亮烛光并吹灭蜡烛许愿</div></div></div>
+            <div class="checklist-item"><div><strong>移动</strong><div style="font-size:12.5px;color:#6f6258;">WASD / 方向键 / 手机摇杆</div></div></div>
+            <div class="checklist-item"><div><strong>互动</strong><div style="font-size:12.5px;color:#6f6258;">靠近物品按 E 或点击</div></div></div>
+            <div class="checklist-item"><div><strong>视角</strong><div style="font-size:12.5px;color:#6f6258;">拖拽旋转，滚轮缩放</div></div></div>
+            <div class="checklist-item"><div><strong>许愿</strong><div style="font-size:12.5px;color:#6f6258;">靠近餐桌蛋糕按 E</div></div></div>
           </div>
           <div style="display:flex;justify-content:flex-end;">
-            <button class="primary-warm-btn" id="help-close" type="button">知道啦</button>
+            <button class="primary-warm-btn" id="help-close" type="button">知道了</button>
           </div>
         </div>
       </div>
@@ -351,10 +346,10 @@ export class ModalManager {
     this.root.innerHTML = `
       <div class="modal-bottom-dock">
         <div class="dark-dialogue-card" style="text-align:center;">
-          <h3 style="margin-bottom:16px;">🕯️ 闭上眼睛许个愿，然后吹灭蜡烛吧</h3>
+          <h3 style="margin-bottom:16px;">🕯️ 许个愿吧</h3>
           <div style="display:flex;justify-content:center;gap:12px;">
             <button class="primary-warm-btn" id="btn-blow-candles" type="button">许下心愿，吹灭蜡烛（E）</button>
-            <button class="ghost-dark-btn" id="btn-leave-cake" type="button">起身再逛逛</button>
+            <button class="ghost-dark-btn" id="btn-leave-cake" type="button">起身</button>
           </div>
         </div>
       </div>
@@ -374,16 +369,17 @@ export class ModalManager {
   /** 打开吹灭蜡烛后的生日终章告白信弹窗 */
   public openBirthdayFinale(config: HouseConfig, discoveredCount: number, onClose: () => void): void {
     this.prepareModal(onClose);
+    const subtitleHtml = config.finale.subtitle && config.finale.subtitle.trim() ? `<div class="gift-subtitle">${escapeHtml(config.finale.subtitle)}</div>` : '';
     this.root.innerHTML = `
       <div class="modal-backdrop" id="modal-backdrop">
         <div class="gift-reveal-card">
-          <div class="gift-pill">🎂 生日终章 · 已发现礼物 ${discoveredCount} / 3</div>
+          <div class="gift-pill">🎂 生日快乐 · 礼物 ${discoveredCount} / 3</div>
           <h2>${escapeHtml(config.finale.title)}</h2>
-          <div class="gift-subtitle">${escapeHtml(config.finale.subtitle)}</div>
+          ${subtitleHtml}
           <p class="gift-message">${escapeHtml(config.finale.letter)}</p>
           <div class="gift-clue-box">✨ ${escapeHtml(config.finale.wishLine)}<br/>—— ${escapeHtml(config.senderName)} 写给 ${escapeHtml(config.partnerName)}</div>
           <div style="display:flex;justify-content:flex-end;">
-            <button class="primary-warm-btn" id="finale-close" type="button">继续在小屋逛逛</button>
+            <button class="primary-warm-btn" id="finale-close" type="button">继续逛逛</button>
           </div>
         </div>
       </div>
@@ -405,7 +401,7 @@ export class ModalManager {
           <h3>☕ ${escapeHtml(drink.name)}好啦</h3>
           <div class="sub" style="color:#f4ebe0;font-size:14px;line-height:1.75;margin-top:8px;">${escapeHtml(drink.message)}</div>
           <div class="dark-footer-row">
-            <button class="primary-warm-btn" id="coffee-ok-btn" type="button" style="padding:9px 22px;font-size:13.5px;">端着咖啡继续逛</button>
+            <button class="primary-warm-btn" id="coffee-ok-btn" type="button" style="padding:9px 22px;font-size:13.5px;">好的</button>
           </div>
         </div>
       </div>

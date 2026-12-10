@@ -31,29 +31,29 @@ async function loadHouseConfig(): Promise<HouseConfig> {
       partnerName: '亲爱的你',
       senderName: '一直在身边的我',
       houseTitle: '我把礼物藏进了这座小屋',
-      welcomeSubtitle: '屋子里藏着三份小礼物、一本记录日常的绘本，还有等你许愿的烛光蛋糕。',
+      welcomeSubtitle: '',
       bouquets: [
-        { id: 'rose', key: 'A', name: '红玫瑰花束', subtitle: '热烈的偏爱', toast: '你挑了一束红玫瑰带进屋里。', colorHex: '#c94356' },
-        { id: 'sunflower', key: 'B', name: '向日葵花束', subtitle: '温暖与晴朗', toast: '温暖的一束向日葵，带进屋里吧。', colorHex: '#eab308' },
-        { id: 'hydrangea', key: 'C', name: '蓝绣球花束', subtitle: '安静的温柔', toast: '一束清澈温柔的蓝绣球。', colorHex: '#60a5fa' }
+        { id: 'rose', key: 'A', name: '红玫瑰', subtitle: '', toast: '拿了一束红玫瑰。', colorHex: '#c94356' },
+        { id: 'sunflower', key: 'B', name: '向日葵', subtitle: '', toast: '拿了一束向日葵。', colorHex: '#eab308' },
+        { id: 'hydrangea', key: 'C', name: '蓝绣球', subtitle: '', toast: '拿了一束蓝绣球。', colorHex: '#60a5fa' }
       ],
       drinks: [
-        { id: 'latte', name: '来一杯燕麦拿铁', subtitle: '微甜焦糖拉花', message: '热拿铁做好啦，慢慢逛屋子吧。' },
-        { id: 'cocoa', name: '来一杯热可可', subtitle: '绵密奶泡', message: '暖乎乎的热可可递到你手里啦。' }
+        { id: 'latte', name: '燕麦拿铁', subtitle: '', message: '热拿铁好了，慢慢逛吧。' },
+        { id: 'cocoa', name: '肉桂热可可', subtitle: '', message: '热可可好了，暖暖手吧。' }
       ],
       gifts: [
-        { id: 'living-gift', order: 1, badge: '礼物 01 · 客厅茶几', title: '蓝被窝里的水豚噜噜', subtitle: '', message: '把这只噜噜送给你，希望你以后看到他，就能想起我。', clue: '', roomHint: '在客厅原木茶几上', image: './gifts/capybara-lulu.jpg' },
-        { id: 'desk-gift', order: 2, badge: '礼物 02 · 客卧书桌', title: 'Dior 真我香水', subtitle: '', message: '送给老婆一瓶 Dior 真我香水，愿温柔优雅的花果清香每天陪着你，也愿你永远闪闪发光、自在做自己。', clue: '', roomHint: '拉开客卧1原木书桌抽屉', image: './gifts/dior-jadore.jpg' },
-        { id: 'wardrobe-gift', order: 3, badge: '礼物 03 · 隐藏惊喜', title: '丝绒盒里的金色素圈戒指', subtitle: '', message: '简简单单的金色素圈戒指，就像我想给你的长久偏爱。', clue: '', roomHint: '', hidden: true, image: './gifts/gold-ring.jpg' }
+        { id: 'living-gift', order: 1, badge: '礼物 01', title: '水豚噜噜', subtitle: '', message: '把这只噜噜送给你，希望你以后看到他，就能想起我。', clue: '', roomHint: '客厅茶几', image: './gifts/capybara-lulu.jpg' },
+        { id: 'desk-gift', order: 2, badge: '礼物 02', title: 'Dior 真我香水', subtitle: '', message: '送给你的 Dior 真我香水，愿你每天都闪闪发光。', clue: '', roomHint: '客卧1书桌抽屉', image: './gifts/dior-jadore.jpg' },
+        { id: 'wardrobe-gift', order: 3, badge: '礼物 03', title: '金色素圈戒指', subtitle: '', message: '一枚简单的金色素圈戒指，想一直陪在你身边。', clue: '', roomHint: '', hidden: true, image: './gifts/gold-ring.jpg' }
       ],
       storybook: [
         { page: 1, chapter: '第一页', title: '阳光落进窗台', body: '想到理想的生活，其实都有你的身影。', quote: '有你在的每天都很温柔。', image: './storybook/page1.jpg' }
       ],
       finale: {
         title: '生日快乐',
-        subtitle: '蜡烛吹熄啦',
-        letter: '愿往后的每一天都自由、明朗、被深深爱着。',
-        wishLine: '永远站在你这边。'
+        subtitle: '',
+        letter: '谢谢你来到我的生活里。这间小屋里的 3 份礼物是我准备的小小心意，愿往后的每一天都由我陪着你。',
+        wishLine: '愿你永远自由、明朗、被深深爱着。'
       }
     };
   }
@@ -364,7 +364,7 @@ async function bootstrap(): Promise<void> {
       interactRadius: 0.62,
       priority: 2,
       isAvailable: () => true,
-      getPrompt: () => '挑一束花带进屋',
+      getPrompt: () => '挑一束花',
       onInteract: () => {
         audio.playClick();
         openModalState();
@@ -401,7 +401,7 @@ async function bootstrap(): Promise<void> {
       priority: 1,
       allowWithoutFacing: () => state.isSitting && state.sitTarget === 'sofa',
       isAvailable: () => true,
-      getPrompt: () => (state.isSitting && state.sitTarget === 'sofa' ? '从沙发上起身' : '坐到沙发上休息'),
+      getPrompt: () => (state.isSitting && state.sitTarget === 'sofa' ? '起身' : '坐下休息'),
       onInteract: () => {
         audio.playClick();
         if (state.isSitting && state.sitTarget === 'sofa') {
@@ -412,7 +412,7 @@ async function bootstrap(): Promise<void> {
         state.isSitting = true;
         state.sitTarget = 'sofa';
         character.setSitting(true, props.seatAnchors.sofaPos, props.seatAnchors.sofaYaw);
-        hud.showToast('窝在软绵绵的沙发里歇一会儿吧，按 W/S/A/D 或 E 随时起身。');
+        hud.showToast('坐下歇会儿（移动或按 E 起身）');
       }
     },
     {
@@ -424,7 +424,7 @@ async function bootstrap(): Promise<void> {
       interactRadius: 0.58,
       priority: 3,
       isAvailable: () => true,
-      getPrompt: () => (state.discoveredGifts.has('living-gift') ? '再看看礼盒里的水豚噜噜' : '打开茶几上的礼物盒'),
+      getPrompt: () => (state.discoveredGifts.has('living-gift') ? '查看水豚噜噜' : '打开礼物盒'),
       onInteract: () => {
         claimGift('living-gift', new THREE.Vector3(-2.82, 0.62, -2.18), new THREE.Vector3(-2.02, 1.18, -1.52), 680);
       }
@@ -438,11 +438,11 @@ async function bootstrap(): Promise<void> {
       interactRadius: 0.62,
       priority: 1,
       isAvailable: () => true,
-      getPrompt: () => (state.livingLampOn ? '关掉客厅落地灯' : '点亮客厅落地灯'),
+      getPrompt: () => (state.livingLampOn ? '关落地灯' : '开落地灯'),
       onInteract: () => {
         state.livingLampOn = !state.livingLampOn;
         audio.playClick();
-        hud.showToast(state.livingLampOn ? '暖黄色的落地灯亮起来了。' : '关掉了客厅落地灯。');
+        hud.showToast(state.livingLampOn ? '已开落地灯' : '已关落地灯');
       }
     },
     {
@@ -454,7 +454,7 @@ async function bootstrap(): Promise<void> {
       interactRadius: 0.62,
       priority: 1,
       isAvailable: () => true,
-      getPrompt: () => (state.tvOn ? '关闭电视画面' : '打开客厅电视'),
+      getPrompt: () => (state.tvOn ? '关电视' : '开电视'),
       onInteract: () => {
         state.tvOn = !state.tvOn;
         audio.playClick();
@@ -463,7 +463,7 @@ async function bootstrap(): Promise<void> {
         props.tvScreenMat.emissive.set(state.tvOn ? '#ffffff' : '#000000');
         props.tvScreenMat.emissiveIntensity = state.tvOn ? 0.8 : 0;
         props.tvScreenMat.needsUpdate = true;
-        hud.showToast(state.tvOn ? '电视里正在放映《我们的电影之夜》。' : '电视画面已关闭。');
+        hud.showToast(state.tvOn ? '已开电视' : '已关电视');
       }
     },
     {
@@ -508,7 +508,7 @@ async function bootstrap(): Promise<void> {
       interactRadius: 0.68,
       priority: 2,
       isAvailable: () => true,
-      getPrompt: () => (state.masterNightstandOpen ? '推回床头柜抽屉' : '拉开左手边床头柜抽屉'),
+      getPrompt: () => (state.masterNightstandOpen ? '关抽屉' : '开床头柜抽屉'),
       onInteract: () => {
         state.masterNightstandOpen = !state.masterNightstandOpen;
         audio.playDrawer(state.masterNightstandOpen);
@@ -526,11 +526,11 @@ async function bootstrap(): Promise<void> {
       interactRadius: 0.68,
       priority: 1,
       isAvailable: () => true,
-      getPrompt: () => (state.bedsideLampOn ? '关掉主卧床头壁灯与吊灯' : '点亮主卧床头壁灯与吊灯'),
+      getPrompt: () => (state.bedsideLampOn ? '关床头灯' : '开床头灯'),
       onInteract: () => {
         state.bedsideLampOn = !state.bedsideLampOn;
         audio.playClick();
-        hud.showToast(state.bedsideLampOn ? '主卧壁挂灯与床头吊灯泛起柔和暖光。' : '关掉了主卧床头灯。');
+        hud.showToast(state.bedsideLampOn ? '已开床头灯' : '已关床头灯');
       }
     },
     {
@@ -543,7 +543,7 @@ async function bootstrap(): Promise<void> {
       priority: 1,
       allowWithoutFacing: () => state.isLying,
       isAvailable: () => true,
-      getPrompt: () => (state.isLying ? '从主卧大床上起身' : '躺到主卧大床上休息'),
+      getPrompt: () => (state.isLying ? '起身' : '躺下休息'),
       onInteract: () => {
         audio.playClick();
         if (state.isLying) {
@@ -553,7 +553,7 @@ async function bootstrap(): Promise<void> {
         movement.clearInputs();
         state.isLying = true;
         character.setLying(true, props.seatAnchors.masterBedPos, props.seatAnchors.masterBedYaw);
-        hud.showToast('躺进暖暖的红被窝里歇一会儿吧，按 W/S/A/D 或 E 随时起身。');
+        hud.showToast('躺下歇会儿（移动或按 E 起身）');
       }
     },
     {
@@ -565,7 +565,7 @@ async function bootstrap(): Promise<void> {
       interactRadius: 0.54,
       priority: 2,
       isAvailable: () => true,
-      getPrompt: () => (state.guest1WardrobeOpen ? '关上客卧1衣柜右侧柜门' : '打开客卧1衣柜右侧柜门'),
+      getPrompt: () => (state.guest1WardrobeOpen ? '关衣柜门' : '开衣柜门'),
       onInteract: () => {
         state.guest1WardrobeOpen = !state.guest1WardrobeOpen;
         audio.playDoor(state.guest1WardrobeOpen);
@@ -580,7 +580,7 @@ async function bootstrap(): Promise<void> {
       interactRadius: 0.54,
       priority: 2,
       isAvailable: () => true,
-      getPrompt: () => (state.guest2WardrobeOpen ? '关上客卧2衣柜右侧柜门' : '打开客卧2衣柜右侧柜门'),
+      getPrompt: () => (state.guest2WardrobeOpen ? '关衣柜门' : '开衣柜门'),
       onInteract: () => {
         state.guest2WardrobeOpen = !state.guest2WardrobeOpen;
         audio.playDoor(state.guest2WardrobeOpen);
@@ -595,11 +595,11 @@ async function bootstrap(): Promise<void> {
       interactRadius: 0.72,
       priority: 2,
       isAvailable: () => true,
-      getPrompt: () => (state.guestShowerOn ? '关闭公卫淋浴花洒' : '打开公卫淋浴花洒'),
+      getPrompt: () => (state.guestShowerOn ? '关花洒' : '开花洒'),
       onInteract: () => {
         state.guestShowerOn = !state.guestShowerOn;
         audio.playWaterToggle(state.guestShowerOn);
-        hud.showToast(state.guestShowerOn ? '哗啦啦——公卫温热花洒出水啦！' : '已关闭公卫淋浴花洒。');
+        hud.showToast(state.guestShowerOn ? '已开花洒' : '已关花洒');
       }
     },
     {
@@ -611,11 +611,11 @@ async function bootstrap(): Promise<void> {
       interactRadius: 0.72,
       priority: 2,
       isAvailable: () => true,
-      getPrompt: () => (state.masterShowerOn ? '关闭主卫淋浴花洒' : '打开主卫淋浴花洒'),
+      getPrompt: () => (state.masterShowerOn ? '关花洒' : '开花洒'),
       onInteract: () => {
         state.masterShowerOn = !state.masterShowerOn;
         audio.playWaterToggle(state.masterShowerOn);
-        hud.showToast(state.masterShowerOn ? '哗啦啦——主卫花洒水柱洒下来啦！' : '已关闭主卫淋浴花洒。');
+        hud.showToast(state.masterShowerOn ? '已开花洒' : '已关花洒');
       }
     },
     {
@@ -629,24 +629,24 @@ async function bootstrap(): Promise<void> {
       isAvailable: () => true,
       getPrompt: () => {
         if (!state.balconyDrawerOpen) {
-          return '拉开阳台柜第二层抽屉';
+          return '拉开抽屉';
         }
         if (state.lollipopStage === 'wrapped') {
-          return '拆开抽屉里的棒棒糖糖衣';
+          return '剥开糖衣';
         }
         if (state.lollipopStage === 'unwrapped') {
-          return '把草莓棒棒糖含进嘴里';
+          return '吃棒棒糖';
         }
-        return '推回阳台柜抽屉';
+        return '关上抽屉';
       },
       onInteract: () => {
         if (!state.balconyDrawerOpen) {
           state.balconyDrawerOpen = true;
           audio.playDrawer(true);
           if (state.lollipopStage === 'wrapped') {
-            hud.showToast('第二层抽屉里居然藏着一根包着糖衣的草莓棒棒糖！');
+            hud.showToast('发现一根草莓棒棒糖！');
           } else if (state.lollipopStage === 'unwrapped') {
-            hud.showToast('剥好糖衣的草莓棒棒糖还在抽屉里等你含进嘴里呢。');
+            hud.showToast('棒棒糖还在抽屉里。');
           }
           return;
         }
@@ -656,7 +656,7 @@ async function bootstrap(): Promise<void> {
           markShadowDirty();
           audio.playCandyUnwrap();
           particles.spawnGiftSparkles(new THREE.Vector3(-1.52, 0.62, -4.68));
-          hud.showToast('哗啦——糖衣剥开啦，甜甜的草莓香气飘出来了！');
+          hud.showToast('糖衣剥开了。');
           return;
         }
         if (state.lollipopStage === 'unwrapped') {
@@ -666,7 +666,7 @@ async function bootstrap(): Promise<void> {
           markShadowDirty();
           audio.playGiftChime();
           particles.spawnGiftSparkles(new THREE.Vector3(-1.52, 0.66, -4.68));
-          hud.showToast('草莓棒棒糖含在嘴里啦，甜甜的草莓味陪你慢慢逛小屋 🍭');
+          hud.showToast('棒棒糖含在嘴里啦 🍭');
           return;
         }
         state.balconyDrawerOpen = false;
@@ -684,9 +684,9 @@ async function bootstrap(): Promise<void> {
       isAvailable: () => true,
       getPrompt: () => {
         if (state.drawerOpen && !state.discoveredGifts.has('desk-gift')) {
-          return '拆开抽屉里的香水礼盒';
+          return '打开礼盒';
         }
-        return state.drawerOpen ? '推回书桌抽屉' : '拉开客卧原木书桌抽屉';
+        return state.drawerOpen ? '关抽屉' : '开抽屉';
       },
       onInteract: () => {
         if (state.drawerOpen && !state.discoveredGifts.has('desk-gift')) {
@@ -696,7 +696,7 @@ async function bootstrap(): Promise<void> {
         state.drawerOpen = !state.drawerOpen;
         audio.playDrawer(state.drawerOpen);
         if (state.drawerOpen && !state.discoveredGifts.has('desk-gift')) {
-          hud.showToast('抽屉拉开了，里面藏着一只精致的白金礼盒！');
+          hud.showToast('抽屉里有个礼盒！');
         }
       }
     },
@@ -709,7 +709,7 @@ async function bootstrap(): Promise<void> {
       interactRadius: 0.62,
       priority: 3,
       isAvailable: () => state.drawerOpen,
-      getPrompt: () => (state.discoveredGifts.has('desk-gift') ? '再看看抽屉里的真我香水' : '拆开抽屉里的香水礼盒'),
+      getPrompt: () => (state.discoveredGifts.has('desk-gift') ? '查看香水' : '打开礼盒'),
       onInteract: () => {
         claimGift('desk-gift', new THREE.Vector3(0.42, 0.68, 3.12), new THREE.Vector3(0.88, 1.32, 2.08), 680);
       }
@@ -723,7 +723,7 @@ async function bootstrap(): Promise<void> {
       interactRadius: 0.62,
       priority: 2,
       isAvailable: () => true,
-      getPrompt: () => '用咖啡机做一杯热饮',
+      getPrompt: () => '做一杯咖啡',
       onInteract: () => {
         audio.playClick();
         openModalState();
@@ -756,7 +756,7 @@ async function bootstrap(): Promise<void> {
       interactRadius: 0.64,
       priority: 2,
       isAvailable: () => true,
-      getPrompt: () => '放大查看冰箱上的旅行冰箱贴',
+      getPrompt: () => '查看冰箱贴',
       onInteract: () => {
         audio.playClick();
         openModalState();
@@ -782,7 +782,7 @@ async function bootstrap(): Promise<void> {
       interactRadius: 0.62,
       priority: 3,
       isAvailable: () => true,
-      getPrompt: () => '在生日蛋糕前坐下许愿',
+      getPrompt: () => '坐下许愿',
       onInteract: () => {
         audio.playClick();
         openModalState();
@@ -842,18 +842,18 @@ async function bootstrap(): Promise<void> {
         audio.playClick();
         state.started = true;
         hud.hideWelcome();
-        hud.showToast('欢迎回家！先在门口花架挑一束花，再进屋找找 3 份礼物吧。', 4200);
+        hud.showToast('欢迎回家，慢慢逛吧。', 3200);
       },
       onToggleOverview: () => {
         audio.playClick();
         state.overviewMode = !state.overviewMode;
         cameraController.setOverview(state.overviewMode);
-        hud.showToast(state.overviewMode ? '已切换到全屋全景俯瞰视角。' : '已切回第三人称跟随视角。');
+        hud.showToast(state.overviewMode ? '全景视角' : '跟随视角');
       },
       onToggleDayNight: () => {
         audio.playClick();
         state.isDaylight = !state.isDaylight;
-        hud.showToast(state.isDaylight ? '切换到了明媚的午后阳光。' : '切换到了温柔的晚间灯光。');
+        hud.showToast(state.isDaylight ? '白天模式' : '夜晚模式');
       },
       onOpenChecklist: () => {
         if (state.modalOpen) return;
@@ -869,7 +869,7 @@ async function bootstrap(): Promise<void> {
         if (!nextMuted) {
           audio.playClick();
         }
-        hud.showToast(nextMuted ? '已关闭背景交互音效。' : '已开启温馨交互音效。');
+        hud.showToast(nextMuted ? '音效已关' : '音效已开');
       },
       onOpenHelp: () => {
         if (state.modalOpen) return;
@@ -922,11 +922,11 @@ async function bootstrap(): Promise<void> {
       // 隐藏交互项在未满足靠近/正对条件时静默忽略，绝不泄露任何提示
       return;
     } else if (!picked.sameSpace) {
-      hud.showToast('先走进这个房间，再贴近物品互动哦。', 2200);
+      hud.showToast('请先走进房间', 2000);
     } else if (!picked.facing) {
-      hud.showToast('请转过身正面对着物品，再互动哦。', 2200);
+      hud.showToast('请正对物品', 2000);
     } else {
-      hud.showToast(`要再走近贴着物品一点，才能「${picked.item.getPrompt()}」哦。`, 2200);
+      hud.showToast('再走近一点', 2000);
     }
   });
 

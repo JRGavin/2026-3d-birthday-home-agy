@@ -81,7 +81,7 @@ export class HudController {
       this.lastOverview = state.overviewMode;
       this.overviewBtn.classList.toggle('is-active', state.overviewMode);
       this.overviewBtn.innerHTML = state.overviewMode ? HUD_ICONS.overviewCam : HUD_ICONS.followCam;
-      const tip = state.overviewMode ? '当前：全景视角（点击切回跟随）' : '当前：跟随视角（点击切换全景）';
+      const tip = state.overviewMode ? '全景视角' : '跟随视角';
       this.overviewBtn.title = tip;
       this.overviewBtn.setAttribute('aria-label', tip);
     }
@@ -89,7 +89,7 @@ export class HudController {
       this.lastDaylight = state.isDaylight;
       this.dayNightBtn.classList.toggle('is-active', !state.isDaylight);
       this.dayNightBtn.innerHTML = state.isDaylight ? HUD_ICONS.sun : HUD_ICONS.moon;
-      const tip = state.isDaylight ? '当前：白天模式（点击切换夜晚）' : '当前：夜晚模式（点击回到白天）';
+      const tip = state.isDaylight ? '白天模式' : '夜晚模式';
       this.dayNightBtn.title = tip;
       this.dayNightBtn.setAttribute('aria-label', tip);
     }
@@ -97,7 +97,7 @@ export class HudController {
       this.lastMuted = muted;
       this.muteBtn.classList.toggle('is-muted', muted);
       this.muteBtn.innerHTML = muted ? HUD_ICONS.soundOff : HUD_ICONS.soundOn;
-      const tip = muted ? '当前：音效已关闭（点击开启）' : '当前：音效已开启（点击静音）';
+      const tip = muted ? '音效已关' : '音效已开';
       this.muteBtn.title = tip;
       this.muteBtn.setAttribute('aria-label', tip);
     }
@@ -131,22 +131,23 @@ export class HudController {
   }
 
   private renderBase(title: string, subtitle: string): void {
+    const subtitleHtml = subtitle && subtitle.trim() ? `<p>${escapeHtml(subtitle)}</p>` : '';
     this.root.innerHTML = `
       <div class="hud-top-bar">
         <div class="hud-pill-group">
           <div class="hud-pill" id="hud-room-pill">
             <span class="room-dot"></span>
-            <span id="hud-room-text">小院花架</span>
+            <span id="hud-room-text">花架</span>
           </div>
-          <button class="hud-pill hud-btn" id="hud-gift-pill" type="button" title="查看藏宝进度">
+          <button class="hud-pill hud-btn" id="hud-gift-pill" type="button" title="礼物进度">
             <span>🎁</span>
-            <span class="gift-label-prefix">已发现礼物</span>
+            <span class="gift-label-prefix">礼物</span>
             <span id="hud-gift-count">0 / 3</span>
           </button>
         </div>
         <div class="hud-pill-group hud-icon-group">
-          <button class="hud-icon-btn hud-btn" id="btn-overview" type="button" title="切换全景/跟随视角" aria-label="切换全景/跟随视角">${HUD_ICONS.followCam}</button>
-          <button class="hud-icon-btn hud-btn" id="btn-daynight" type="button" title="切换白天/夜晚" aria-label="切换白天/夜晚">${HUD_ICONS.sun}</button>
+          <button class="hud-icon-btn hud-btn" id="btn-overview" type="button" title="切换视角" aria-label="切换视角">${HUD_ICONS.followCam}</button>
+          <button class="hud-icon-btn hud-btn" id="btn-daynight" type="button" title="切换昼夜" aria-label="切换昼夜">${HUD_ICONS.sun}</button>
           <button class="hud-icon-btn hud-btn" id="btn-mute" type="button" title="开关音效" aria-label="开关音效">${HUD_ICONS.soundOn}</button>
           <button class="hud-icon-btn hud-btn" id="btn-help" type="button" title="操作说明" aria-label="操作说明">${HUD_ICONS.help}</button>
         </div>
@@ -156,7 +157,7 @@ export class HudController {
 
       <button class="prompt-capsule" id="hud-prompt" type="button">
         <span class="key-badge">E</span>
-        <span id="hud-prompt-label">看看这件物品</span>
+        <span id="hud-prompt-label">互动</span>
       </button>
 
       <div class="touch-joystick" id="touch-joystick">
@@ -165,15 +166,15 @@ export class HudController {
 
       <div class="welcome-overlay" id="welcome-overlay">
         <div class="welcome-card">
-          <div class="welcome-badge">3D 互动惊喜小屋</div>
+          <div class="welcome-badge">生日小屋</div>
           <h1>${escapeHtml(title)}</h1>
-          <p>${escapeHtml(subtitle)}</p>
+          ${subtitleHtml}
           <div class="controls-chip-row">
-            <span class="controls-chip">WASD / 方向键 走动</span>
-            <span class="controls-chip">E 键 / 点击物品 互动</span>
-            <span class="controls-chip">拖拽旋转 · 滚轮缩放</span>
+            <span class="controls-chip">WASD 移动</span>
+            <span class="controls-chip">E / 点击 互动</span>
+            <span class="controls-chip">拖拽旋转 · 缩放</span>
           </div>
-          <button class="primary-warm-btn" id="btn-start-explore" type="button">推门进入小屋</button>
+          <button class="primary-warm-btn" id="btn-start-explore" type="button">进入小屋</button>
         </div>
       </div>
     `;

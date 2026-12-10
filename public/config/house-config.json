@@ -2,77 +2,77 @@
   "partnerName": "亲爱的你",
   "senderName": "一直陪着你的我",
   "houseTitle": "我把礼物藏进了这座小屋",
-  "welcomeSubtitle": "屋子里藏着三份小礼物，还有一桌等你许愿的烛光蛋糕。推开门，慢慢走走看看吧。",
+  "welcomeSubtitle": "",
   "bouquets": [
     {
       "id": "rose",
       "key": "A",
-      "name": "红玫瑰花束",
-      "subtitle": "热烈的偏爱，留给每一个有你的日常",
-      "toast": "你挑了一束热烈温柔的红玫瑰，带进屋里吧。",
+      "name": "红玫瑰",
+      "subtitle": "",
+      "toast": "拿了一束红玫瑰。",
       "colorHex": "#c94356"
     },
     {
       "id": "sunflower",
       "key": "B",
-      "name": "向日葵花束",
-      "subtitle": "把晴朗和好运，一起抱在怀里",
-      "toast": "温暖的一束向日葵，像每次你笑起来的样子。",
+      "name": "向日葵",
+      "subtitle": "",
+      "toast": "拿了一束向日葵。",
       "colorHex": "#eab308"
     },
     {
       "id": "hydrangea",
       "key": "C",
-      "name": "蓝绣球花束",
-      "subtitle": "安静的温柔，把风都吹成浅蓝色",
-      "toast": "一束清澈温柔的蓝绣球，让房间也变得轻盈起来。",
+      "name": "蓝绣球",
+      "subtitle": "",
+      "toast": "拿了一束蓝绣球。",
       "colorHex": "#60a5fa"
     }
   ],
   "drinks": [
     {
       "id": "latte",
-      "name": "来一杯燕麦拿铁",
-      "subtitle": "微甜焦糖拉花 · 适合慢慢逛屋子",
-      "message": "刚萃好的热拿铁递到你手里啦。希望往后无数个清晨，我们都能这样并肩喝着热咖啡，把平淡日子过得闪闪发光。"
+      "name": "燕麦拿铁",
+      "subtitle": "",
+      "message": "热拿铁好了，慢慢逛吧。"
     },
     {
       "id": "cocoa",
-      "name": "来一杯肉桂热可可",
-      "subtitle": "绵密奶泡 · 暖手又暖心",
-      "message": "捧着这杯温热可可，不管外面天气怎么样，屋子里永远给你留着最暖和的那一盏灯。"
+      "name": "肉桂热可可",
+      "subtitle": "",
+      "message": "热可可好了，暖暖手吧。"
     }
   ],
   "gifts": [
     {
       "id": "living-gift",
       "order": 1,
-      "badge": "礼物 01 · 客厅茶几",
-      "title": "蓝被窝里的水豚噜噜",
+      "badge": "礼物 01",
+      "title": "水豚噜噜",
       "subtitle": "",
       "message": "把这只噜噜送给你，希望你以后看到他，就能想起我。",
       "clue": "",
-      "roomHint": "在客厅原木茶几上的红丝带礼盒里",
+      "roomHint": "客厅茶几",
       "image": "./gifts/capybara-lulu.jpg"
     },
     {
       "id": "desk-gift",
       "order": 2,
-      "badge": "礼物 02 · 客卧书桌",
+      "badge": "礼物 02",
       "title": "Dior 真我香水",
       "subtitle": "",
-      "message": "送给老婆一瓶 Dior 真我香水，愿温柔优雅的花果清香每天陪着你，也愿你永远闪闪发光、自在做自己。",
+      "message": "送给你的 Dior 真我香水，愿你每天都闪闪发光。",
       "clue": "",
-      "roomHint": "先走到靠公卫的客卧1，拉开原木书桌抽屉就能看见香水礼盒",
+      "roomHint": "客卧1书桌抽屉",
       "image": "./gifts/dior-jadore.jpg"
     },
     {
       "id": "wardrobe-gift",
       "order": 3,
-      "badge": "礼物 03 · 隐藏惊喜",
-      "title": "丝绒盒里的金色素圈戒指",
+      "badge": "礼物 03",
+      "title": "金色素圈戒指",
       "subtitle": "",
-      "message": "在衣柜里偷偷藏了一枚简简单单的金色素圈戒指。没有繁复花哨的装饰，就像我想给你的偏爱——纯粹、长久，每天都陪在你指尖。",
+      "message": "一枚简单的金色素圈戒指，想一直陪在你身边。",
       "clue": "",
       "roomHint": "",
       "hidden": true,
@@ -114,9 +114,9 @@
     }
   ],
   "finale": {
-    "title": "生日快乐，我最喜欢的人",
-    "subtitle": "蜡烛吹熄啦，愿望已经帮你收进风里",
-    "letter": "谢谢你来到我的生活里，让原本按部就班的日子有了那么多值得期待的小节点。这座 3D 小屋里藏着的 3 份礼物，其实只是我想对你说的话的一个小小缩影——真正想送给你的，是往后很长很长的时间里，永远不缺席的陪伴、耐心和偏爱。",
-    "wishLine": "愿你永远被温柔接住，永远自由、明朗、被深深爱着。"
+    "title": "生日快乐",
+    "subtitle": "",
+    "letter": "谢谢你来到我的生活里。这间小屋里的 3 份礼物是我准备的小小心意，愿往后的每一天都由我陪着你。",
+    "wishLine": "愿你永远自由、明朗、被深深爱着。"
   }
 }

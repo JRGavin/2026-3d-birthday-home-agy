@@ -43,7 +43,7 @@ async function loadHouseConfig(): Promise<HouseConfig> {
       ],
       gifts: [
         { id: 'living-gift', order: 1, badge: '礼物 01 · 客厅茶几', title: '蓝被窝里的水豚噜噜', subtitle: '', message: '把这只噜噜送给你，希望你以后看到他，就能想起我。', clue: '', roomHint: '在客厅原木茶几上', image: './gifts/capybara-lulu.jpg' },
-        { id: 'desk-gift', order: 2, badge: '礼物 02 · 客卧书桌', title: '火漆信封与时光纪念券', subtitle: '', message: '周末随时一起出发。', clue: '', roomHint: '拉开客卧1原木书桌抽屉' },
+        { id: 'desk-gift', order: 2, badge: '礼物 02 · 客卧书桌', title: 'Dior 真我香水', subtitle: '', message: '送给老婆一瓶 Dior 真我香水，愿温柔优雅的花果清香每天陪着你，也愿你永远闪闪发光、自在做自己。', clue: '', roomHint: '拉开客卧1原木书桌抽屉', image: './gifts/dior-jadore.jpg' },
         { id: 'wardrobe-gift', order: 3, badge: '礼物 03 · 隐藏惊喜', title: '丝绒盒里的金色素圈戒指', subtitle: '', message: '简简单单的金色素圈戒指，就像我想给你的长久偏爱。', clue: '', roomHint: '', hidden: true, image: './gifts/gold-ring.jpg' }
       ],
       storybook: [
@@ -57,6 +57,89 @@ async function loadHouseConfig(): Promise<HouseConfig> {
       }
     };
   }
+}
+
+/** 多级兼容创建 WebGLRenderer：规避部分浏览器强制 high-performance 或 GPU 沙盒导致的上下文创建失败 */
+function createSafeWebGLRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer | null {
+  const attempts: Array<{ label: string; create: () => THREE.WebGLRenderer }> = [
+    {
+      label: '标准 WebGL2 抗锯齿模式',
+      create: () =>
+        new THREE.WebGLRenderer({
+          canvas,
+          antialias: true,
+          powerPreference: 'default',
+          failIfMajorPerformanceCaveat: false
+        })
+    },
+    {
+      label: '低开销兼容模式',
+      create: () =>
+        new THREE.WebGLRenderer({
+          canvas,
+          antialias: false,
+          alpha: false,
+          stencil: false,
+          powerPreference: 'low-power',
+          failIfMajorPerformanceCaveat: false
+        })
+    },
+    {
+      label: 'WebGL1 软件回退模式',
+      create: () => {
+        const ctxAttrs: WebGLContextAttributes = {
+          antialias: false,
+          alpha: false,
+          depth: true,
+          stencil: false,
+          failIfMajorPerformanceCaveat: false
+        };
+        const gl =
+          (canvas.getContext('webgl2', ctxAttrs) as WebGL2RenderingContext | null) ||
+          (canvas.getContext('webgl', ctxAttrs) as WebGLRenderingContext | null) ||
+          (canvas.getContext('experimental-webgl', ctxAttrs) as WebGLRenderingContext | null);
+        if (!gl) {
+          throw new Error('浏览器未暴露可用的 WebGL 上下文');
+        }
+        return new THREE.WebGLRenderer({ canvas, context: gl, antialias: false });
+      }
+    }
+  ];
+
+  for (const attempt of attempts) {
+    try {
+      const created = attempt.create();
+      logger.info('WebGL', `渲染器初始化成功（${attempt.label}）`);
+      return created;
+    } catch (err) {
+      logger.warn('WebGL', `${attempt.label}创建失败，尝试降级初始化`, err);
+    }
+  }
+  return null;
+}
+
+/** 当浏览器彻底禁用 GPU 硬件加速/WebGL 时，展示清晰友好的排查引导卡片而非白屏 */
+function renderWebGLFallbackCard(modalRoot: HTMLElement): void {
+  modalRoot.innerHTML = `
+    <div class="modal-backdrop">
+      <div class="gift-reveal-card">
+        <div class="gift-pill">3D 画面初始化提示</div>
+        <h2>当前浏览器未能开启 WebGL 3D 渲染</h2>
+        <p class="gift-message">
+          页面资源已经正常加载，但当前浏览器暂时拒绝创建 WebGL 显卡上下文（常见于浏览器关闭了硬件加速，或同时打开了多个 3D 页面导致显卡进程受限）。
+        </p>
+        <div class="gift-clue-box">
+          1. 关闭多余的 3D 标签页后，刷新当前页面重试；<br/>
+          2. 在 Chrome / Edge「设置 → 系统和性能」中打开「使用图形加速」并重启浏览器；<br/>
+          3. 或直接在手机微信 / Safari / Chrome 中打开此链接体验。
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button class="primary-warm-btn" id="btn-webgl-retry" type="button">刷新重试</button>
+        </div>
+      </div>
+    </div>
+  `;
+  modalRoot.querySelector('#btn-webgl-retry')?.addEventListener('click', () => window.location.reload());
 }
 
 /** 初始化 3D 渲染器、房屋模型、角色交互与动画主循环 */
@@ -99,20 +182,36 @@ async function bootstrap(): Promise<void> {
     modalOpen: false
   };
 
-  // 1. 渲染器与场景光影设置（按视口像素上限动态限制 DPR 并采用 1024 阴影贴图，保障移动时稳定 60 FPS）
+  // 1. 渲染器与场景光影设置（多级兼容创建 + 动态限制 DPR + 上下文丢失恢复）
   const computeSafePixelRatio = (): number => {
     const area = Math.max(1, window.innerWidth * window.innerHeight);
     const areaCap = Math.sqrt(2_100_000 / area);
     return Math.min(window.devicePixelRatio || 1, Math.max(1, Math.min(1.35, areaCap)));
   };
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const renderer = createSafeWebGLRenderer(canvas);
+  if (!renderer) {
+    logger.error('WebGL', '全部 WebGL 兼容降级策略均失败，已展示排查引导页');
+    renderWebGLFallbackCard(modalRoot);
+    return;
+  }
   renderer.setPixelRatio(computeSafePixelRatio());
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
+
+  let contextLost = false;
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    contextLost = true;
+    logger.warn('WebGL', '检测到 WebGL 上下文丢失，暂停渲染并等待恢复');
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    contextLost = false;
+    logger.info('WebGL', 'WebGL 上下文已自动恢复');
+  });
 
   const scene = new THREE.Scene();
   const dayBg = new THREE.Color('#f3eadb');
@@ -562,19 +661,19 @@ async function bootstrap(): Promise<void> {
       isAvailable: () => true,
       getPrompt: () => {
         if (state.drawerOpen && !state.discoveredGifts.has('desk-gift')) {
-          return '拆开抽屉里的信封礼盒';
+          return '拆开抽屉里的香水礼盒';
         }
         return state.drawerOpen ? '推回书桌抽屉' : '拉开客卧原木书桌抽屉';
       },
       onInteract: () => {
         if (state.drawerOpen && !state.discoveredGifts.has('desk-gift')) {
-          claimGift('desk-gift', new THREE.Vector3(0.42, 0.65, 3.1), new THREE.Vector3(0.85, 1.4, 2.0), 450);
+          claimGift('desk-gift', new THREE.Vector3(0.42, 0.68, 3.12), new THREE.Vector3(0.88, 1.32, 2.08), 680);
           return;
         }
         state.drawerOpen = !state.drawerOpen;
         audio.playDrawer(state.drawerOpen);
         if (state.drawerOpen && !state.discoveredGifts.has('desk-gift')) {
-          hud.showToast('抽屉拉开了，里面藏着一封火漆纪念礼盒！');
+          hud.showToast('抽屉拉开了，里面藏着一只精致的白金礼盒！');
         }
       }
     },
@@ -587,9 +686,9 @@ async function bootstrap(): Promise<void> {
       interactRadius: 0.62,
       priority: 3,
       isAvailable: () => state.drawerOpen,
-      getPrompt: () => (state.discoveredGifts.has('desk-gift') ? '再看看抽屉里的信物' : '拆开抽屉里的信物'),
+      getPrompt: () => (state.discoveredGifts.has('desk-gift') ? '再看看抽屉里的真我香水' : '拆开抽屉里的香水礼盒'),
       onInteract: () => {
-        claimGift('desk-gift', new THREE.Vector3(0.42, 0.65, 3.1), new THREE.Vector3(0.85, 1.4, 2.0), 450);
+        claimGift('desk-gift', new THREE.Vector3(0.42, 0.68, 3.12), new THREE.Vector3(0.88, 1.32, 2.08), 680);
       }
     },
     {
@@ -881,7 +980,13 @@ async function bootstrap(): Promise<void> {
 
     // 主卧丝绒戒指盒在打开衣柜时保持完全合上，仅在主动打开戒指盒后翻盖
     updateGiftAnim(props.giftLids.wardrobe, props.giftGlowMats.wardrobe, state.discoveredGifts.has('wardrobe-gift'), -1.6);
-    updateGiftAnim(props.giftLids.desk, props.giftGlowMats.desk, state.discoveredGifts.has('desk-gift'), -1.35);
+    const perfumeOpened = state.discoveredGifts.has('desk-gift');
+    updateGiftAnim(props.giftLids.desk, props.giftGlowMats.desk, perfumeOpened, -1.78);
+    props.deskPerfumePivot.position.x = THREE.MathUtils.lerp(props.deskPerfumePivot.position.x, perfumeOpened ? 0 : 0.045, smooth);
+    props.deskPerfumePivot.position.y = THREE.MathUtils.lerp(props.deskPerfumePivot.position.y, perfumeOpened ? 0.055 : 0.045, smooth);
+    props.deskPerfumePivot.rotation.z = THREE.MathUtils.lerp(props.deskPerfumePivot.rotation.z, perfumeOpened ? 0 : Math.PI / 2, smooth);
+    const nextPerfumeScale = THREE.MathUtils.lerp(props.deskPerfumePivot.scale.x, perfumeOpened ? 1 : 0.66, smooth);
+    props.deskPerfumePivot.scale.setScalar(nextPerfumeScale);
 
     // 昼夜与烛光氛围平滑过渡（夜晚为全屋各区域默认点亮暖光主照明，不再暗沉）
     const targetDay = state.isDaylight && !state.candlelightMode ? 1 : 0;
@@ -935,7 +1040,9 @@ async function bootstrap(): Promise<void> {
     hud.setPrompt(nearest && !nearest.silentPrompt ? nearest.getPrompt() : null);
     hud.syncState(movement.getCurrentZoneName(character.root.position), state, audio.isMuted());
 
-    renderer.render(scene, camera);
+    if (!contextLost) {
+      renderer.render(scene, camera);
+    }
 
     frameCount += 1;
     if (frameCount === 90 || frameCount === 240) {

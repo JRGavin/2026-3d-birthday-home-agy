@@ -55,6 +55,7 @@ export interface PropsBuildResult {
     desk: THREE.MeshBasicMaterial;
   };
   livingLuluPivot: THREE.Group;
+  deskPerfumePivot: THREE.Group;
   lamps: {
     livingLight: THREE.PointLight;
     livingShadeMat: THREE.MeshStandardMaterial;
@@ -245,72 +246,142 @@ function createPleatedLampshade(topR: number, botR: number, height: number, shad
   return shade;
 }
 
-/** 创建带铰链盒盖、双层蝴蝶结与飘带尾的立体礼物盒（盒身与盒盖各自合批） */
-function createGiftBoxMesh(
-  width: number,
-  height: number,
-  depth: number,
-  boxHex: string,
-  ribbonHex: string
-): { root: THREE.Group; lidPivot: THREE.Group; glowMat: THREE.MeshBasicMaterial } {
+/** 创建客卧书桌抽屉内的白金翻盖 Dior 真我香水礼盒（默认合盖平放，开盒后细颈水滴瓶身优雅立起） */
+function createDiorPerfumeGiftMesh(): { root: THREE.Group; lidPivot: THREE.Group; perfumePivot: THREE.Group; glowMat: THREE.MeshBasicMaterial } {
   const root = new THREE.Group();
-  const boxMat = new THREE.MeshLambertMaterial({ color: boxHex });
-  const ribbonMat = new THREE.MeshLambertMaterial({ color: ribbonHex });
+  const w = 0.24;
+  const baseH = 0.082;
+  const d = 0.2;
+  const wallT = 0.014;
 
+  const boxMat = new THREE.MeshLambertMaterial({ color: '#fdfaf4' });
+  const cushionMat = new THREE.MeshLambertMaterial({ color: '#f9ece4' });
+  const goldRibbonMat = new THREE.MeshStandardMaterial({ color: '#dfb860', roughness: 0.26, metalness: 0.78 });
+  const bottleGoldMat = new THREE.MeshStandardMaterial({
+    color: '#e5be62',
+    emissive: '#543a0a',
+    emissiveIntensity: 0.16,
+    roughness: 0.2,
+    metalness: 0.86
+  });
+  const perfumeGlassMat = new THREE.MeshStandardMaterial({
+    color: '#f5d284',
+    emissive: '#6e4d12',
+    emissiveIntensity: 0.16,
+    roughness: 0.14,
+    metalness: 0.18,
+    transparent: true,
+    opacity: 0.88
+  });
+  const crystalCapMat = new THREE.MeshStandardMaterial({
+    color: '#f7fbff',
+    roughness: 0.06,
+    metalness: 0.15,
+    transparent: true,
+    opacity: 0.74
+  });
+
+  // 1. 象牙白鎏金丝带中空香水礼盒箱体
   const baseGroup = new THREE.Group();
-  const base = new THREE.Mesh(new RoundedBoxGeometry(width, height * 0.72, depth, 2, 0.018), boxMat);
-  base.position.y = height * 0.36;
-  base.castShadow = true;
-  base.receiveShadow = true;
-  const ribbonCrossA = new THREE.Mesh(new THREE.BoxGeometry(width + 0.008, height * 0.725, width * 0.16), ribbonMat);
-  ribbonCrossA.position.y = height * 0.36;
-  const ribbonCrossB = new THREE.Mesh(new THREE.BoxGeometry(depth * 0.16, height * 0.725, depth + 0.008), ribbonMat);
-  ribbonCrossB.position.y = height * 0.36;
-  baseGroup.add(base, ribbonCrossA, ribbonCrossB);
+  const bot = new THREE.Mesh(new THREE.BoxGeometry(w, 0.014, d), boxMat);
+  bot.position.y = 0.007;
+  const liner = new THREE.Mesh(new THREE.BoxGeometry(w - wallT * 2, 0.01, d - wallT * 2), cushionMat);
+  liner.position.y = 0.018;
+  const wFront = new THREE.Mesh(new THREE.BoxGeometry(w, baseH, wallT), boxMat);
+  wFront.position.set(0, baseH / 2, d / 2 - wallT / 2);
+  wFront.castShadow = true;
+  const wBack = wFront.clone();
+  wBack.position.z = -d / 2 + wallT / 2;
+  const wLeft = new THREE.Mesh(new THREE.BoxGeometry(wallT, baseH, d - wallT * 2), boxMat);
+  wLeft.position.set(-w / 2 + wallT / 2, baseH / 2, 0);
+  const wRight = wLeft.clone();
+  wRight.position.x = w / 2 - wallT / 2;
+  const rFront = new THREE.Mesh(new THREE.BoxGeometry(0.032, baseH + 0.002, 0.005), goldRibbonMat);
+  rFront.position.set(0, baseH / 2, d / 2 + 0.002);
+  const rBack = rFront.clone();
+  rBack.position.z = -d / 2 - 0.002;
+  const rLeft = new THREE.Mesh(new THREE.BoxGeometry(0.005, baseH + 0.002, 0.032), goldRibbonMat);
+  rLeft.position.set(-w / 2 - 0.002, baseH / 2, 0);
+  const rRight = rLeft.clone();
+  rRight.position.x = w / 2 + 0.002;
+  baseGroup.add(bot, liner, wFront, wBack, wLeft, wRight, rFront, rBack, rLeft, rRight);
   batchLocalPivot(baseGroup);
   root.add(baseGroup);
 
+  // 2. 经典 Dior 真我香水（J'adore）水滴形金液瓶身 + 细密金色环纹长颈 + 透明水晶圆球盖
+  const perfumePivot = new THREE.Group();
+  // 默认平躺收纳在礼盒中避免穿透盒盖，开盖后优雅竖立升出展示
+  perfumePivot.position.set(0.045, 0.045, 0);
+  perfumePivot.rotation.z = Math.PI / 2;
+  perfumePivot.scale.setScalar(0.66);
+
+  const bodyPoints = [
+    new THREE.Vector2(0.001, 0),
+    new THREE.Vector2(0.028, 0.003),
+    new THREE.Vector2(0.038, 0.02),
+    new THREE.Vector2(0.042, 0.048),
+    new THREE.Vector2(0.036, 0.078),
+    new THREE.Vector2(0.025, 0.098),
+    new THREE.Vector2(0.001, 0.1)
+  ];
+  const bottleBody = new THREE.Mesh(new THREE.LatheGeometry(bodyPoints, 18), perfumeGlassMat);
+  bottleBody.castShadow = true;
+
+  const neckPoints = [
+    new THREE.Vector2(0.024, 0.097),
+    new THREE.Vector2(0.017, 0.122),
+    new THREE.Vector2(0.011, 0.155),
+    new THREE.Vector2(0.01, 0.172),
+    new THREE.Vector2(0.018, 0.184),
+    new THREE.Vector2(0.001, 0.185)
+  ];
+  const bottleNeck = new THREE.Mesh(new THREE.LatheGeometry(neckPoints, 16), bottleGoldMat);
+  perfumePivot.add(bottleBody, bottleNeck);
+
+  // 细颈外圈标志性精致金色环纹
+  [0.108, 0.12, 0.132, 0.144, 0.156, 0.168].forEach((ry, idx) => {
+    const r = 0.021 - idx * 0.0018;
+    const collarRing = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0022, 6, 16), bottleGoldMat);
+    collarRing.rotation.x = Math.PI / 2;
+    collarRing.position.y = ry;
+    perfumePivot.add(collarRing);
+  });
+
+  // 顶部透明水晶圆球瓶盖
+  const crystalOrb = new THREE.Mesh(new THREE.SphereGeometry(0.02, 14, 12), crystalCapMat);
+  crystalOrb.position.y = 0.202;
+  perfumePivot.add(crystalOrb);
+  root.add(perfumePivot);
+
+  // 3. 白金丝带蝴蝶结铰链盒盖
+  const lidH = 0.032;
   const lidPivot = new THREE.Group();
-  lidPivot.position.set(0, height * 0.72, -depth / 2);
-
+  lidPivot.position.set(0, baseH, -d / 2);
   const lidOffset = new THREE.Group();
-  lidOffset.position.set(0, 0, depth / 2);
-  const lid = new THREE.Mesh(new RoundedBoxGeometry(width + 0.03, height * 0.28, depth + 0.03, 2, 0.018), boxMat);
-  lid.position.y = height * 0.14;
-  lidOffset.add(lid);
-
-  const lidRibA = new THREE.Mesh(new THREE.BoxGeometry(width + 0.038, height * 0.29, width * 0.16), ribbonMat);
-  lidRibA.position.y = height * 0.14;
-  const lidRibB = new THREE.Mesh(new THREE.BoxGeometry(depth * 0.16, height * 0.29, depth + 0.038), ribbonMat);
-  lidRibB.position.y = height * 0.14;
-  lidOffset.add(lidRibA, lidRibB);
-
-  const bowL = new THREE.Mesh(new THREE.TorusGeometry(width * 0.14, width * 0.032, 6, 10), ribbonMat);
-  bowL.position.set(-width * 0.11, height * 0.31, 0);
+  lidOffset.position.set(0, 0, d / 2);
+  const lidBox = new THREE.Mesh(new RoundedBoxGeometry(w + 0.016, lidH, d + 0.016, 2, 0.01), boxMat);
+  lidBox.position.y = lidH / 2;
+  const lidRibA = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, lidH + 0.003, 0.032), goldRibbonMat);
+  lidRibA.position.y = lidH / 2;
+  const lidRibB = new THREE.Mesh(new THREE.BoxGeometry(0.032, lidH + 0.003, d + 0.02), goldRibbonMat);
+  lidRibB.position.y = lidH / 2;
+  const bowL = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.007, 6, 10), goldRibbonMat);
+  bowL.position.set(-0.024, lidH + 0.012, 0);
   bowL.rotation.set(0.35, 0.25, 0.42);
   const bowR = bowL.clone();
-  bowR.position.x = width * 0.11;
+  bowR.position.x = 0.024;
   bowR.rotation.set(0.35, -0.25, -0.42);
-  const tailL = new THREE.Mesh(new THREE.BoxGeometry(width * 0.09, 0.008, width * 0.22), ribbonMat);
-  tailL.position.set(-width * 0.1, height * 0.28, width * 0.12);
-  tailL.rotation.set(0.18, 0.45, 0);
-  const tailR = tailL.clone();
-  tailR.position.x = width * 0.1;
-  tailR.rotation.set(0.18, -0.45, 0);
-  const bowCenter = new THREE.Mesh(new THREE.SphereGeometry(width * 0.06, 7, 6), ribbonMat);
-  bowCenter.position.y = height * 0.3;
-  lidOffset.add(bowL, bowR, tailL, tailR, bowCenter);
-
+  lidOffset.add(lidBox, lidRibA, lidRibB, bowL, bowR);
   lidPivot.add(lidOffset);
   batchLocalPivot(lidPivot);
   root.add(lidPivot);
 
-  const glowMat = new THREE.MeshBasicMaterial({ color: '#ffd98a', transparent: true, opacity: 0, depthWrite: false });
-  const glowOrb = new THREE.Mesh(new THREE.SphereGeometry(width * 0.28, 8, 6), glowMat);
-  glowOrb.position.set(0, height * 0.72, 0);
+  const glowMat = new THREE.MeshBasicMaterial({ color: '#ffe5a3', transparent: true, opacity: 0, depthWrite: false });
+  const glowOrb = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), glowMat);
+  glowOrb.position.set(0, 0.14, 0);
   root.add(glowOrb);
 
-  return { root, lidPivot, glowMat };
+  return { root, lidPivot, perfumePivot, glowMat };
 }
 
 /** 创建客厅默认合上的红丝带礼物盒，内藏 3D 蓝被窝水豚噜噜（按 E 翻盖后水豚噜噜顺势升出礼盒） */
@@ -1396,8 +1467,8 @@ export function buildInteractiveProps(): PropsBuildResult {
   batchLocalPivot(drawerStatic);
   deskDrawerPivot.add(drawerStatic);
 
-  const deskGiftBuilt = createGiftBoxMesh(0.24, 0.11, 0.2, '#f9efe2', '#b84752');
-  deskGiftBuilt.root.position.set(0, 0.03, -0.15);
+  const deskGiftBuilt = createDiorPerfumeGiftMesh();
+  deskGiftBuilt.root.position.set(0, 0.02, -0.15);
   deskDrawerPivot.add(deskGiftBuilt.root);
 
   group.add(deskDrawerPivot);
@@ -1636,6 +1707,7 @@ export function buildInteractiveProps(): PropsBuildResult {
       desk: deskGiftBuilt.glowMat
     },
     livingLuluPivot: livingGiftBuilt.luluPivot,
+    deskPerfumePivot: deskGiftBuilt.perfumePivot,
     lamps: {
       livingLight: livingLampLight,
       livingShadeMat,

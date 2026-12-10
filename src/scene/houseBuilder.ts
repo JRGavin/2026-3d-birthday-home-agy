@@ -1388,24 +1388,19 @@ export function buildHouseScene(): HouseBuildResult {
   batchedGroup.add(daySkyDome, nightSkyDome);
 
   // =========================================================================
-  // 10. 夜晚模式全屋各分区默认暖光照明（覆盖 3室2厅2卫1厨、阳台、玄关过道与门口露台）
+  // 10. 夜晚模式全屋各分区默认暖光照明（精简为 7 组宽覆盖暖光源，兼顾全屋明亮与 WebGL 显卡兼容性）
   // =========================================================================
   const nightZoneSpecs: Array<{ x: number; y: number; z: number; color: string; intensity: number; distance: number }> = [
-    { x: -2.72, y: 2.38, z: -2.15, color: '#ffecd1', intensity: 1.6, distance: 7.4 }, // 客厅
-    { x: -3.05, y: 2.38, z: 1.68, color: '#ffe7c4', intensity: 1.5, distance: 6.4 }, // 餐厅
-    { x: -5.65, y: 2.36, z: -0.49, color: '#ffe8c6', intensity: 1.3, distance: 5.8 }, // 入户玄关
-    { x: 0.62, y: 2.36, z: -0.02, color: '#ffe8c6', intensity: 1.35, distance: 6.0 }, // 室内过道
-    { x: -5.72, y: 2.38, z: -2.52, color: '#fff3de', intensity: 1.5, distance: 5.8 }, // 暖心厨房
-    { x: -0.78, y: 2.38, z: 2.1, color: '#fff6e8', intensity: 1.45, distance: 5.4 }, // 公共卫生间
-    { x: 1.56, y: 2.38, z: 2.32, color: '#ffe9ca', intensity: 1.5, distance: 6.4 }, // 客卧 1
-    { x: 0.64, y: 2.38, z: -2.28, color: '#ffe9ca', intensity: 1.5, distance: 6.4 }, // 客卧 2
-    { x: 2.92, y: 2.38, z: -1.94, color: '#fff6e8', intensity: 1.45, distance: 5.4 }, // 主卧卫生间
-    { x: 4.82, y: 2.38, z: 1.24, color: '#ffe8c6', intensity: 1.55, distance: 6.8 }, // 温馨主卧
-    { x: -3.84, y: 2.36, z: -4.68, color: '#ffe7c2', intensity: 1.3, distance: 6.8 }, // 阳光阳台
-    { x: -8.05, y: 2.1, z: -1.05, color: '#ffdfa8', intensity: 1.5, distance: 7.4 } // 门口花架露台
+    { x: -5.65, y: 2.52, z: -2.25, color: '#fff0d8', intensity: 1.55, distance: 9.6 }, // 厨房 + 玄关 + 阳台西侧
+    { x: -2.68, y: 2.52, z: -2.15, color: '#ffecd1', intensity: 1.65, distance: 10.6 }, // 客厅 + 阳台东侧
+    { x: -2.05, y: 2.52, z: 2.05, color: '#ffecd0', intensity: 1.55, distance: 8.8 }, // 餐厅 + 公共卫生间
+    { x: 1.22, y: 2.52, z: -2.02, color: '#ffedd2', intensity: 1.55, distance: 9.6 }, // 客卧 2 + 过道 + 主卫
+    { x: 1.62, y: 2.52, z: 2.25, color: '#ffe9ca', intensity: 1.55, distance: 8.8 }, // 客卧 1 + 过道南侧
+    { x: 4.82, y: 2.52, z: 1.24, color: '#ffe8c6', intensity: 1.6, distance: 8.8 }, // 温馨主卧
+    { x: -8.05, y: 2.15, z: -1.05, color: '#ffdfa8', intensity: 1.5, distance: 7.6 } // 门口花架露台
   ];
   const nightRoomLights: NightZoneLight[] = nightZoneSpecs.map((spec) => {
-    const light = new THREE.PointLight(spec.color, 0, spec.distance, 1.5);
+    const light = new THREE.PointLight(spec.color, 0, spec.distance, 1.25);
     light.position.set(spec.x, spec.y, spec.z);
     batchedGroup.add(light);
     return { light, baseIntensity: spec.intensity };

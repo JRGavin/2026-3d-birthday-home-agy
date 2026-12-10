@@ -316,26 +316,62 @@ async function bootstrap(): Promise<void> {
     logger.info('Bed', `角色已从主卧大床起身至过道 (${character.root.position.x.toFixed(2)}, ${character.root.position.z.toFixed(2)})`);
   };
 
+  /** 抽屉拉开特写聚焦状态（用于客卧1首次礼盒抽屉与主卧私房钱抽屉，避免人物遮挡视野） */
+  let drawerInspect: 'desk' | 'nightstand' | null = null;
+  const enterDrawerInspect = (kind: 'desk' | 'nightstand', position: THREE.Vector3, lookAt: THREE.Vector3): void => {
+    drawerInspect = kind;
+    movement.clearInputs();
+    character.root.visible = false;
+    cameraController.setFocus({ position, lookAt });
+    markShadowDirty();
+  };
+  const exitDrawerInspect = (restoreCamera = true): void => {
+    if (!drawerInspect) {
+      return;
+    }
+    drawerInspect = null;
+    character.root.visible = true;
+    if (restoreCamera) {
+      cameraController.setFocus(null);
+    }
+    markShadowDirty();
+  };
+
   /** 打开弹窗前清空残留移动按键，避免关闭后角色持续自动滑动或卡住 */
-  const openModalState = (): void => {
+  const openModalState = (preserveFocus = false): void => {
+    exitDrawerInspect(!preserveFocus);
     movement.clearInputs();
     state.modalOpen = true;
   };
 
   let giftOpenTimerId: number | null = null;
-  const claimGift = (id: GiftConfig['id'], worldPos: THREE.Vector3, focusPos: THREE.Vector3, openAnimDelayMs = 0): void => {
+  const claimGift = (
+    id: GiftConfig['id'],
+    worldPos: THREE.Vector3,
+    focusPos: THREE.Vector3,
+    openAnimDelayMs = 0,
+    hideCharacter = false
+  ): void => {
     const firstOpen = !state.discoveredGifts.has(id);
     state.discoveredGifts.add(id);
     audio.playGiftChime();
     particles.spawnGiftSparkles(worldPos);
+    openModalState(true);
+    if (hideCharacter) {
+      character.root.visible = false;
+      markShadowDirty();
+    }
     cameraController.setFocus({ position: focusPos, lookAt: worldPos });
-    openModalState();
     const gift = findGift(id);
     logger.info('Gift', `玩家已拆开礼物 ${id}，当前进度 ${state.discoveredGifts.size}/3`);
 
     const showRevealModal = (): void => {
       giftOpenTimerId = null;
       modals.openGiftReveal(gift, state.discoveredGifts.size, () => {
+        if (hideCharacter) {
+          character.root.visible = true;
+          markShadowDirty();
+        }
         state.modalOpen = false;
         cameraController.setFocus(null);
       });
@@ -513,7 +549,11 @@ async function bootstrap(): Promise<void> {
         state.masterNightstandOpen = !state.masterNightstandOpen;
         audio.playDrawer(state.masterNightstandOpen);
         if (state.masterNightstandOpen) {
+          // 拉开床头柜后切至高位俯拍特写，避开人物与柜体遮挡，清晰露出 50 元私房钱
+          enterDrawerInspect('nightstand', new THREE.Vector3(5.24, 1.12, 0.24), new THREE.Vector3(5.77, 0.36, 0.06));
           hud.showToast('没错，是我的私房钱50块。', 3800);
+        } else if (drawerInspect === 'nightstand') {
+          exitDrawerInspect();
         }
       }
     },
@@ -690,13 +730,17 @@ async function bootstrap(): Promise<void> {
       },
       onInteract: () => {
         if (state.drawerOpen && !state.discoveredGifts.has('desk-gift')) {
-          claimGift('desk-gift', new THREE.Vector3(0.42, 0.68, 3.12), new THREE.Vector3(0.88, 1.32, 2.08), 680);
+          claimGift('desk-gift', new THREE.Vector3(0.42, 0.66, 3.12), new THREE.Vector3(0.76, 1.24, 2.28), 680, true);
           return;
         }
         state.drawerOpen = !state.drawerOpen;
         audio.playDrawer(state.drawerOpen);
         if (state.drawerOpen && !state.discoveredGifts.has('desk-gift')) {
+          // 首次拉开书桌抽屉露出礼盒时聚焦礼盒特写，避免角色站在桌前挡住礼盒
+          enterDrawerInspect('desk', new THREE.Vector3(0.76, 1.24, 2.28), new THREE.Vector3(0.42, 0.64, 3.12));
           hud.showToast('抽屉里有个礼盒！');
+        } else if (!state.drawerOpen && drawerInspect === 'desk') {
+          exitDrawerInspect();
         }
       }
     },
@@ -711,7 +755,7 @@ async function bootstrap(): Promise<void> {
       isAvailable: () => state.drawerOpen,
       getPrompt: () => (state.discoveredGifts.has('desk-gift') ? '查看香水' : '打开礼盒'),
       onInteract: () => {
-        claimGift('desk-gift', new THREE.Vector3(0.42, 0.68, 3.12), new THREE.Vector3(0.88, 1.32, 2.08), 680);
+        claimGift('desk-gift', new THREE.Vector3(0.42, 0.66, 3.12), new THREE.Vector3(0.76, 1.24, 2.28), 680, true);
       }
     },
     {
@@ -846,6 +890,7 @@ async function bootstrap(): Promise<void> {
       },
       onToggleOverview: () => {
         audio.playClick();
+        exitDrawerInspect();
         state.overviewMode = !state.overviewMode;
         cameraController.setOverview(state.overviewMode);
         hud.showToast(state.overviewMode ? '全景视角' : '跟随视角');
@@ -893,9 +938,14 @@ async function bootstrap(): Promise<void> {
     config.welcomeSubtitle
   );
 
-  // 键盘 E 交互
+  // 键盘 E 交互与抽屉特写 ESC 退出
   window.addEventListener('keydown', (e) => {
     if (!state.started || state.modalOpen) {
+      return;
+    }
+    if (e.key === 'Escape' && drawerInspect) {
+      e.preventDefault();
+      exitDrawerInspect();
       return;
     }
     if (e.key === 'e' || e.key === 'E') {
@@ -978,8 +1028,11 @@ async function bootstrap(): Promise<void> {
       smoothedFps = smoothedFps * 0.92 + (1 / dt) * 0.08;
     }
 
-    // 若坐下或躺下时按下移动键则自动起身并落回安全通道
+    // 若处于抽屉特写、坐下或躺下状态且按下移动键，自动退出特写或起身回到安全通道
     if (!state.modalOpen && movement.hasMoveInput()) {
+      if (drawerInspect) {
+        exitDrawerInspect();
+      }
       if (state.isSitting) {
         standUpFromSeat();
       } else if (state.isLying) {

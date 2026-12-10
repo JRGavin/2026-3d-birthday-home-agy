@@ -204,7 +204,7 @@ async function bootstrap(): Promise<void> {
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.toneMappingExposure = 1.04;
+  renderer.toneMappingExposure = 1.08;
 
   let contextLost = false;
   canvas.addEventListener('webglcontextlost', (e) => {
@@ -219,8 +219,8 @@ async function bootstrap(): Promise<void> {
   });
 
   const scene = new THREE.Scene();
-  const dayBg = new THREE.Color('#eef2e8');
-  const nightBg = new THREE.Color('#141f36');
+  const dayBg = new THREE.Color('#f5f7f0');
+  const nightBg = new THREE.Color('#1c263b');
   const currentBg = dayBg.clone();
   scene.background = currentBg;
   // 加入柔和远景雾效（28m~86m），让开阔草地与远树自然融进晴朗天空地平线
@@ -230,26 +230,26 @@ async function bootstrap(): Promise<void> {
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   pmrem.dispose();
-  scene.environmentIntensity = 0.48;
+  scene.environmentIntensity = 0.5;
 
   // 提高近裁剪面至 0.25 显著增强深度缓冲精度，扩展远裁剪面至 180 完整包裹天空穹顶
   const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.25, 180);
   const cameraController = new CameraController(camera, canvas);
 
-  // Neutral 色调映射配合黄金主辅光比（强暖阳 + 适度天光地反），还原通透鲜润且有立体光影的日系治愈质感
-  const dayHemiSky = new THREE.Color('#f4f9ff');
-  const nightHemiSky = new THREE.Color('#7fa2de');
-  const dayHemiGround = new THREE.Color('#e8d0ad');
-  const nightHemiGround = new THREE.Color('#334463');
-  const daySunColor = new THREE.Color('#fff2d6');
-  const nightSunColor = new THREE.Color('#b4d0f8');
-  const dayWallEmissive = new THREE.Color('#fffdf8');
+  // 白天保留高明度柔和天光与清新浅色地反，让整体明快通透不沉闷；夜晚保持清冷夜色与室内暖灯对比
+  const dayHemiSky = new THREE.Color('#ffffff');
+  const nightHemiSky = new THREE.Color('#9ab2d9');
+  const dayHemiGround = new THREE.Color('#faf2e6');
+  const nightHemiGround = new THREE.Color('#4a5870');
+  const daySunColor = new THREE.Color('#fff6e4');
+  const nightSunColor = new THREE.Color('#bfd4f5');
+  const dayWallEmissive = new THREE.Color('#fffdf9');
   const nightWallEmissive = new THREE.Color('#fff8ee');
 
-  const hemiLight = new THREE.HemisphereLight(dayHemiSky.clone(), dayHemiGround.clone(), 0.94);
+  const hemiLight = new THREE.HemisphereLight(dayHemiSky.clone(), dayHemiGround.clone(), 1.44);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(daySunColor.clone(), 1.9);
+  const sunLight = new THREE.DirectionalLight(daySunColor.clone(), 1.72);
   sunLight.position.set(-9.5, 14.5, 10.5);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(1024, 1024);
@@ -1129,16 +1129,16 @@ async function bootstrap(): Promise<void> {
       const candleEnvRatio = state.candlelightMode ? 0.25 : 1;
       hemiLight.color.copy(dayHemiSky).lerp(nightHemiSky, nightFactor);
       hemiLight.groundColor.copy(dayHemiGround).lerp(nightHemiGround, nightFactor);
-      hemiLight.intensity = THREE.MathUtils.lerp(0.48, 0.94, dayBlend) * (state.candlelightMode ? 0.34 : 1);
+      hemiLight.intensity = THREE.MathUtils.lerp(0.58, 1.44, dayBlend) * (state.candlelightMode ? 0.34 : 1);
 
       sunLight.color.copy(daySunColor).lerp(nightSunColor, nightFactor);
-      sunLight.intensity = THREE.MathUtils.lerp(0.26, 1.9, dayBlend) * candleEnvRatio;
+      sunLight.intensity = THREE.MathUtils.lerp(0.3, 1.72, dayBlend) * candleEnvRatio;
 
       house.wallMat.emissive.copy(dayWallEmissive).lerp(nightWallEmissive, nightFactor);
       house.wallCapMat.emissive.copy(dayWallEmissive).lerp(nightWallEmissive, nightFactor);
-      house.wallMat.emissiveIntensity = THREE.MathUtils.lerp(0.12, 0.19, dayBlend) * (state.candlelightMode ? 0.14 : 1);
-      house.wallCapMat.emissiveIntensity = THREE.MathUtils.lerp(0.1, 0.23, dayBlend) * (state.candlelightMode ? 0.14 : 1);
-      scene.environmentIntensity = THREE.MathUtils.lerp(0.22, 0.48, dayBlend) * (state.candlelightMode ? 0.32 : 1);
+      house.wallMat.emissiveIntensity = THREE.MathUtils.lerp(0.18, 0.36, dayBlend) * (state.candlelightMode ? 0.14 : 1);
+      house.wallCapMat.emissiveIntensity = THREE.MathUtils.lerp(0.14, 0.4, dayBlend) * (state.candlelightMode ? 0.14 : 1);
+      scene.environmentIntensity = THREE.MathUtils.lerp(0.24, 0.5, dayBlend) * (state.candlelightMode ? 0.32 : 1);
       house.porchBulbMat.emissiveIntensity = THREE.MathUtils.lerp(1.5, 0.7, dayBlend) * (state.candlelightMode ? 0.3 : 1);
 
       // 坐到蛋糕前许愿时全屋顶灯柔和熄灭，白天彻底关闭 visible 免片元着色器开销

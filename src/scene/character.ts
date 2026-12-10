@@ -34,21 +34,21 @@ export class ChibiCharacter {
     this.root.add(this.bodyPivot);
 
     // 哑光肤色、发丝、织物与塑料镜框使用轻量 Lambert（外观一致、片元着色提速约 3 倍），鞋面/金属扣/镜片保留 PBR 高光
-    const skinMat = new THREE.MeshLambertMaterial({ color: '#fce0cc' });
-    const hairMat = new THREE.MeshLambertMaterial({ color: '#2c1f1a' });
-    const navyTopMat = new THREE.MeshLambertMaterial({ color: '#213966' });
-    const navyCollarMat = new THREE.MeshLambertMaterial({ color: '#2e4b82' });
-    const skirtMat = new THREE.MeshLambertMaterial({ color: '#979ea8' });
-    const skirtBandMat = new THREE.MeshLambertMaterial({ color: '#7f8691' });
-    const sockMat = new THREE.MeshLambertMaterial({ color: '#faf7f2' });
-    const loaferMat = new THREE.MeshStandardMaterial({ color: '#231d1b', roughness: 0.34, metalness: 0.1 });
-    const loaferSoleMat = new THREE.MeshLambertMaterial({ color: '#14100f' });
-    const goldMetalMat = new THREE.MeshStandardMaterial({ color: '#e2bd6c', roughness: 0.26, metalness: 0.72 });
-    const glassesFrameMat = new THREE.MeshLambertMaterial({ color: '#1b1b1e' });
+    const skinMat = new THREE.MeshLambertMaterial({ color: '#fde4d2' });
+    const hairMat = new THREE.MeshLambertMaterial({ color: '#332520' });
+    const navyTopMat = new THREE.MeshLambertMaterial({ color: '#284478' });
+    const navyCollarMat = new THREE.MeshLambertMaterial({ color: '#365894' });
+    const skirtMat = new THREE.MeshLambertMaterial({ color: '#a4acb6' });
+    const skirtBandMat = new THREE.MeshLambertMaterial({ color: '#8d95a0' });
+    const sockMat = new THREE.MeshLambertMaterial({ color: '#fbf9f5' });
+    const loaferMat = new THREE.MeshStandardMaterial({ color: '#2b2422', roughness: 0.34, metalness: 0.1 });
+    const loaferSoleMat = new THREE.MeshLambertMaterial({ color: '#1a1514' });
+    const goldMetalMat = new THREE.MeshStandardMaterial({ color: '#e5c47a', roughness: 0.26, metalness: 0.72 });
+    const glassesFrameMat = new THREE.MeshLambertMaterial({ color: '#1e1e22' });
     const glassesLensMat = new THREE.MeshStandardMaterial({ color: '#eef6ff', transparent: true, opacity: 0.16, roughness: 0.08, metalness: 0.2, depthWrite: false });
     const eyeMat = new THREE.MeshStandardMaterial({ color: '#1b1817', roughness: 0.25 });
     const highlightMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
-    const blushMat = new THREE.MeshLambertMaterial({ color: '#fa9aa0', transparent: true, opacity: 0.58 });
+    const blushMat = new THREE.MeshLambertMaterial({ color: '#fca4aa', transparent: true, opacity: 0.56 });
 
     // 1. 腿部、露踝白袜与经典金属扣乐福鞋
     const buildLeg = (xOffset: number): THREE.Group => {

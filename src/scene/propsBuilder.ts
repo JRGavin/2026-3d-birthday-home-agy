@@ -11,14 +11,14 @@ import {
 } from './textures';
 
 /** 跨道具复用的轻量材质缓存，便于合批器将相同材质的装饰件合并为单次绘制调用 */
-const sharedBouquetPaperMat = new THREE.MeshLambertMaterial({ color: '#efe0ca' });
-const sharedBouquetRibbonMat = new THREE.MeshLambertMaterial({ color: '#d95750' });
-const sharedLeafMat = new THREE.MeshLambertMaterial({ color: '#3f853c' });
-const sharedCeramicMat = new THREE.MeshLambertMaterial({ color: '#fdfaf4' });
-const sharedCoffeeMat = new THREE.MeshLambertMaterial({ color: '#804f30' });
-const sharedMiniPotMat = new THREE.MeshLambertMaterial({ color: '#e0d2be' });
-const sharedMiniFlowerMat = new THREE.MeshLambertMaterial({ color: '#f57f6e' });
-const sharedPleatMat = new THREE.MeshLambertMaterial({ color: '#f5ecdc' });
+const sharedBouquetPaperMat = new THREE.MeshLambertMaterial({ color: '#f2e5d2' });
+const sharedBouquetRibbonMat = new THREE.MeshLambertMaterial({ color: '#e06860' });
+const sharedLeafMat = new THREE.MeshLambertMaterial({ color: '#6ba85e' });
+const sharedCeramicMat = new THREE.MeshLambertMaterial({ color: '#fdfbf6' });
+const sharedCoffeeMat = new THREE.MeshLambertMaterial({ color: '#8a593a' });
+const sharedMiniPotMat = new THREE.MeshLambertMaterial({ color: '#e5d8c6' });
+const sharedMiniFlowerMat = new THREE.MeshLambertMaterial({ color: '#fba694' });
+const sharedPleatMat = new THREE.MeshLambertMaterial({ color: '#f7efe2' });
 
 /** 卫生间淋浴出水动画节点句柄（InstancedMesh 合批水柱降低 Draw Calls） */
 export interface ShowerWaterRig {
@@ -703,15 +703,15 @@ export function buildInteractiveProps(): PropsBuildResult {
   group.name = 'interactive-props';
   const colliders: ColliderBox[] = [];
 
-  const oakMat = new THREE.MeshLambertMaterial({ color: '#d29a5c' });
-  const darkWoodMat = new THREE.MeshLambertMaterial({ color: '#855936' });
-  const whiteMat = new THREE.MeshLambertMaterial({ color: '#fcf9f4' });
-  const creamMat = new THREE.MeshLambertMaterial({ color: '#f3eadc' });
-  const insetCreamMat = new THREE.MeshLambertMaterial({ color: '#e5d8c5' });
-  const sofaMat = new THREE.MeshLambertMaterial({ map: createFabricTexture('#8e97a4') });
-  const sofaBaseMat = new THREE.MeshLambertMaterial({ color: '#6d7582' });
-  const sageMat = new THREE.MeshLambertMaterial({ color: '#83ad82' });
-  const brassMat = new THREE.MeshStandardMaterial({ color: '#dab062', roughness: 0.3, metalness: 0.62 });
+  const oakMat = new THREE.MeshLambertMaterial({ color: '#e0b886' });
+  const darkWoodMat = new THREE.MeshLambertMaterial({ color: '#a37b56' });
+  const whiteMat = new THREE.MeshLambertMaterial({ color: '#fdfbf7' });
+  const creamMat = new THREE.MeshLambertMaterial({ color: '#f6f0e5' });
+  const insetCreamMat = new THREE.MeshLambertMaterial({ color: '#ece2d3' });
+  const sofaMat = new THREE.MeshLambertMaterial({ map: createFabricTexture('#a8b0ba') });
+  const sofaBaseMat = new THREE.MeshLambertMaterial({ color: '#89919c' });
+  const sageMat = new THREE.MeshLambertMaterial({ color: '#a1c2a0' });
+  const brassMat = new THREE.MeshStandardMaterial({ color: '#dfc07c', roughness: 0.3, metalness: 0.6 });
   const metalMat = new THREE.MeshStandardMaterial({ color: '#bcb6ab', roughness: 0.35, metalness: 0.6 });
   const darkMetalMat = new THREE.MeshStandardMaterial({ color: '#2b2d32', roughness: 0.45, metalness: 0.35 });
   const staticPropsDecor = new THREE.Group();
@@ -820,7 +820,7 @@ export function buildInteractiveProps(): PropsBuildResult {
   armR.position.x = 1.08;
   const blanket = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.11, 0.58, 2, 0.04), sageMat);
   blanket.position.set(-1.04, 0.58, 0.04);
-  const cushionColors = ['#e6846d', '#f2deb8', '#85b586'];
+  const cushionColors = ['#f2a896', '#f7ead4', '#aed1ae'];
   [-0.66, 0.02, 0.66].forEach((cx, idx) => {
     const cushion = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.3, 0.13, 2, 0.045), new THREE.MeshLambertMaterial({ color: cushionColors[idx] }));
     cushion.position.set(cx, 0.47, -0.14);

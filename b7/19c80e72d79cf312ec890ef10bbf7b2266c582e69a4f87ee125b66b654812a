@@ -1,0 +1,21 @@
+src/main.ts
+  s_aac5d21b965467::t_9ab343783fcc19 246,266,268,270,272,274,1076,1078,1081,1084,1088-1089,1091-1097
+src/scene/houseBuilder.ts
+  s_aac5d21b965467::t_b2a9745452d10a 18-24,34,1393-1405,1414-1415
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b719c80e72d79cf312ec890ef10bbf7b2266c582e69a4f87ee125b66b654812a",
+  "prompts": {},
+  "sessions": {
+    "s_aac5d21b965467": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b1f-847a-72b1-a7ec-4f0462934c5c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "黄家荣 <huangjiarong@rainbowcn.com>"
+    }
+  }
+}
